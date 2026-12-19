@@ -1,0 +1,77 @@
+import * as assert from "assert";
+import { scopeOf, tokenize } from "../grammarHelper";
+
+const SAMPLE = [
+  "#!/usr/bin/env meem",
+  "/// Adds two numbers.",
+  "func add(a i64, b i64) i64:",
+  "    return a + b",
+  "",
+  "/* a block /* nested */ still comment */",
+  "struct Point:",
+  "    x f64",
+  "",
+  "func main():",
+  '    name str = "Meem\\n\\x41\\u0645"',
+  "    c char = 'x'",
+  "    total = add(0xFF, 0b1010) // trailing",
+  "    ratio = 6.674e-11",
+  "    if total >= 10 and name != nil:",
+  "        print(len(name), true)",
+  "    else:",
+  "        عدد = 3",
+].join("\n");
+
+describe("grammar (generated from meem --list-keywords --json)", () => {
+  let lines: Awaited<ReturnType<typeof tokenize>>;
+  before(async () => {
+    lines = await tokenize(SAMPLE);
+  });
+
+  const expect = (text: string, scope: string) =>
+    it(`${JSON.stringify(text)} is ${scope}`, () => assert.strictEqual(scopeOf(lines, text), scope));
+
+  expect("#!/usr/bin/env meem", "comment.line.shebang.meem");
+  expect("/// Adds two numbers.", "comment.line.documentation.meem");
+  expect("// trailing", "comment.line.double-slash.meem");
+  expect(" nested ", "comment.block.meem");
+  expect(" still comment ", "comment.block.meem");
+  expect("func", "storage.type.function.meem");
+  expect("add", "entity.name.function.meem");
+  expect("struct", "storage.type.meem");
+  expect("Point", "entity.name.type.meem");
+  expect("return", "keyword.control.meem");
+  expect("if", "keyword.control.meem");
+  expect("else", "keyword.control.meem");
+  expect("and", "keyword.operator.logical.meem");
+  expect("i64", "storage.type.primitive.meem");
+  expect("f64", "storage.type.primitive.meem");
+  expect("str", "storage.type.primitive.meem");
+  expect("nil", "constant.language.meem");
+  expect("true", "constant.language.meem");
+  expect("print", "support.function.builtin.meem");
+  expect("len", "support.function.builtin.meem");
+  expect("Meem", "string.quoted.double.meem");
+  expect("\\n", "constant.character.escape.meem");
+  expect("\\x41", "constant.character.escape.meem");
+  expect("\\u0645", "constant.character.escape.meem");
+  expect("'x'", "string.quoted.single.meem");
+  expect("0xFF", "constant.numeric.hex.meem");
+  expect("0b1010", "constant.numeric.binary.meem");
+  expect("6.674e-11", "constant.numeric.float.meem");
+  expect("10", "constant.numeric.integer.meem");
+  expect(">=", "keyword.operator.comparison.meem");
+
+  it("an Arabic name is not split into a keyword", () => {
+    const last = lines[lines.length - 1];
+    const name = last.find((t) => t.text.includes("عدد"));
+    assert.ok(name && name.scopes.length === 1, JSON.stringify(last));
+  });
+
+  it("a keyword inside a longer name is not highlighted", async () => {
+    const [line] = await tokenize("format_if = iffy + return_value");
+    for (const t of line) {
+      assert.ok(!t.scopes.some((s) => s.startsWith("keyword.control")), `${t.text}: ${t.scopes.join(" ")}`);
+    }
+  });
+});

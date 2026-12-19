@@ -1,0 +1,159 @@
+{
+  "name": "meem",
+  "displayName": "Meem",
+  "description": "Official Meem language support: syntax highlighting, one-click run and build, and the compiler installed for you.",
+  "version": "0.1.0",
+  "publisher": "meemlang",
+  "license": "Apache-2.0",
+  "icon": "images/icon.png",
+  "homepage": "https://github.com/Malk-Aldawsari/meem-vscode#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Malk-Aldawsari/meem-vscode.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Malk-Aldawsari/meem-vscode/issues"
+  },
+  "galleryBanner": {
+    "color": "#D8271C",
+    "theme": "dark"
+  },
+  "keywords": [
+    "meem",
+    "ميم",
+    "arabic",
+    "compiler",
+    "llvm"
+  ],
+  "categories": [
+    "Programming Languages"
+  ],
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onLanguage:meem"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "meem",
+        "aliases": [
+          "Meem",
+          "ميم",
+          "meem"
+        ],
+        "extensions": [
+          ".me"
+        ],
+        "firstLine": "^#!.*\\bmeem\\b",
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./images/meem.svg",
+          "dark": "./images/meem.svg"
+        }
+      }
+    ],
+    "grammars": [
+      {
+        "language": "meem",
+        "scopeName": "source.meem",
+        "path": "./syntaxes/meem.tmLanguage.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "meem.run",
+        "title": "Run File",
+        "category": "Meem",
+        "icon": "$(play)"
+      },
+      {
+        "command": "meem.build",
+        "title": "Build Executable",
+        "category": "Meem",
+        "icon": "$(package)"
+      },
+      {
+        "command": "meem.installCompiler",
+        "title": "Install/Update Compiler",
+        "category": "Meem"
+      },
+      {
+        "command": "meem.showCompilerVersion",
+        "title": "Show Compiler Version",
+        "category": "Meem"
+      }
+    ],
+    "menus": {
+      "editor/title/run": [
+        {
+          "command": "meem.run",
+          "when": "resourceLangId == meem",
+          "group": "navigation@0"
+        },
+        {
+          "command": "meem.build",
+          "when": "resourceLangId == meem",
+          "group": "navigation@1"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "meem.run",
+          "when": "editorLangId == meem"
+        },
+        {
+          "command": "meem.build",
+          "when": "editorLangId == meem"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "meem.run",
+        "key": "ctrl+f5",
+        "mac": "cmd+f5",
+        "when": "editorLangId == meem"
+      }
+    ],
+    "configuration": {
+      "title": "Meem",
+      "properties": {
+        "meem.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "markdownDescription": "Path to a `meem` compiler you installed yourself. When empty, the extension uses the compiler it installed, then `meem` on your `PATH`."
+        },
+        "meem.autoInstall": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "On first use, download the latest official compiler release (Linux x86_64) when no compiler is found."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "generate-grammar": "node scripts/generate-grammar.mjs",
+    "pretest": "npm run compile",
+    "test": "node ./out/test/runTest.js",
+    "test:grammar": "npm run compile && node ./out/test/grammar.standalone.js",
+    "vscode:prepublish": "npm run compile",
+    "package": "vsce package --out meem-0.1.0.vsix"
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^20.17.0",
+    "@types/vscode": "~1.85.0",
+    "@vscode/test-electron": "^2.5.2",
+    "@vscode/vsce": "^3.6.0",
+    "mocha": "^11.1.0",
+    "typescript": "^5.7.0",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.2.0"
+  }
+}
