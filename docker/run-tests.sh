@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs inside the test container: compile, then the VS Code tests under Xvfb.
 set -eu
-npm run -s compile
+[ -n "${MEEM_SKIP_COMPILE:-}" ] || npm run -s compile
 Xvfb :99 -screen 0 1440x900x24 -nolisten tcp >/tmp/xvfb.log 2>&1 &
 XVFB=$!
 trap 'kill $XVFB 2>/dev/null || true' EXIT

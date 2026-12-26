@@ -127,6 +127,12 @@
           "scope": "machine-overridable",
           "markdownDescription": "Path to a `meem` compiler you installed yourself. When empty, the extension uses the compiler it installed, then `meem` on your `PATH`."
         },
+        "meem.checkOnSave": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "markdownDescription": "Check a Meem file with the compiler when it is opened or saved, and show the errors in the editor."
+        },
         "meem.autoInstall": {
           "type": "boolean",
           "default": true,

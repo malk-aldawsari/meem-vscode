@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import * as path from "path";
 import { CompilerManager } from "./compiler";
+import { Checker } from "./diagnostics";
 import { buildArgs, commandLine, runArgs, shellQuote } from "./commandLine";
 
 const TERMINAL_NAME = "Meem";
@@ -68,6 +69,7 @@ export function activate(context: vscode.ExtensionContext): MeemApi {
 
   context.subscriptions.push(
     log,
+    new Checker(compilers, log),
     vscode.commands.registerCommand("meem.run", (uri?: vscode.Uri) => send(uri, "run")),
     vscode.commands.registerCommand("meem.build", (uri?: vscode.Uri) => send(uri, "build")),
     vscode.commands.registerCommand("meem.installCompiler", () => compilers.install()),

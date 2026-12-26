@@ -9,8 +9,10 @@ async function main(): Promise<void> {
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "meem-vscode-user-"));
   const version = process.env.VSCODE_TEST_VERSION || "stable";
   try {
+    // MEEM_TEST_EDITOR: another build of the editor (VSCodium) instead of a downloaded VS Code.
+    const editor = process.env.MEEM_TEST_EDITOR;
     await runTests({
-      version,
+      ...(editor ? { vscodeExecutablePath: editor } : { version }),
       extensionDevelopmentPath,
       extensionTestsPath,
       launchArgs: [
@@ -21,6 +23,7 @@ async function main(): Promise<void> {
         "--no-sandbox",
         "--disable-gpu",
         `--user-data-dir=${userDataDir}`,
+        `--extensions-dir=${path.join(userDataDir, "extensions")}`,
       ],
       extensionTestsEnv: { MEEM_VSCODE_SKIP_FIRST_RUN: "1" },
     });

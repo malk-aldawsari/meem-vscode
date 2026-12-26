@@ -4,7 +4,8 @@ import Mocha from "mocha";
 
 export async function run(): Promise<void> {
   const mocha = new Mocha({ ui: "bdd", color: true, timeout: 120000 });
-  for (const f of fs.readdirSync(__dirname).filter((f) => f.endsWith(".test.js")).sort()) {
+  const only = process.env.MEEM_TEST_ONLY; // part of a test file name
+  for (const f of fs.readdirSync(__dirname).filter((f) => f.endsWith(".test.js") && (!only || f.includes(only))).sort()) {
     mocha.addFile(path.join(__dirname, f));
   }
   await new Promise<void>((resolve, reject) => {

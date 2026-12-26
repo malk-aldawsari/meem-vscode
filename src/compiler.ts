@@ -87,6 +87,10 @@ function findOnPath(name: string): string | undefined {
 
 export class CompilerManager {
   private installing: Promise<Compiler | undefined> | undefined;
+  private readonly versions = new Map<string, Promise<Version | undefined>>();
+  private readonly installedEmitter = new vscode.EventEmitter<void>();
+  /** Fires after a compiler was installed or updated. */
+  readonly onDidInstall = this.installedEmitter.event;
 
   constructor(private readonly context: vscode.ExtensionContext, private readonly log: vscode.OutputChannel) {}
 
@@ -107,16 +111,34 @@ export class CompilerManager {
     }
   }
 
-  /** The compiler to use: the meem.path setting, then the installed one, then PATH. */
-  async resolve(): Promise<Compiler | undefined> {
+  /** The version of an executable, asked once for each build of it. */
+  private version(executable: string): Promise<Version | undefined> {
+    const stat = fs.statSync(executable);
+    const key = `${executable}|${stat.mtimeMs}|${stat.size}`;
+    let version = this.versions.get(key);
+    if (!version) {
+      version = compilerVersion(executable);
+      this.versions.set(key, version);
+    }
+    return version;
+  }
+
+  /**
+   * The compiler to use: the meem.path setting, then the installed one, then PATH.
+   * `quiet` is for work the user did not ask for (checks, completion): no messages.
+   */
+  async resolve(quiet = false): Promise<Compiler | undefined> {
     const configured = vscode.workspace.getConfiguration("meem").get<string>("path", "").trim();
     if (configured) {
       const expanded = configured.replace(/^~(?=$|[\\/])/, process.env.HOME || "~");
       if (!isExecutable(expanded)) {
+        if (quiet) {
+          return undefined;
+        }
         vscode.window.showErrorMessage(`The "meem.path" setting points to "${configured}", which is not an executable file.`);
         return undefined;
       }
-      return { path: expanded, source: "setting", version: await compilerVersion(expanded) };
+      return { path: expanded, source: "setting", version: await this.version(expanded) };
     }
     const state = this.installed();
     if (state) {
@@ -124,7 +146,7 @@ export class CompilerManager {
     }
     const onPath = findOnPath("meem");
     if (onPath) {
-      return { path: onPath, source: "PATH", version: await compilerVersion(onPath) };
+      return { path: onPath, source: "PATH", version: await this.version(onPath) };
     }
     return undefined;
   }
@@ -315,6 +337,7 @@ export class CompilerManager {
       }
       this.log.appendLine(`installed Meem ${version.raw} at ${executable}`);
       vscode.window.showInformationMessage(`Meem ${version.raw} is installed.`);
+      this.installedEmitter.fire();
       return { path: executable, source: "installed", version: reported_version };
     } finally {
       fs.rmSync(work, { recursive: true, force: true });
