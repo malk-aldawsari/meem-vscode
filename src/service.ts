@@ -3,7 +3,10 @@ import * as fs from "fs";
 import * as path from "path";
 import { execFile } from "child_process";
 import { CompilerManager } from "./compiler";
-import { LanguageInfo, ListedModule } from "./language/info";
+import * as os from "os";
+import { Limiter, Overlay, runSymbols } from "./check";
+import { Answer } from "./language/answer";
+import { completed, LanguageInfo, ListedModule } from "./language/info";
 import { Project } from "./language/project";
 
 function json<T>(compiler: string, args: string[], cwd?: string): Promise<T> {
@@ -42,9 +45,21 @@ async function askCompiler(compiler: string): Promise<{ info: Omit<LanguageInfo,
   return { info: { ...words, modules: listed }, stdlib };
 }
 
+export function realPath(file: string): string {
+  try {
+    return fs.realpathSync(file);
+  } catch {
+    return path.resolve(file);
+  }
+}
+
 /** Keeps one Project in step with the editor, the disk and the compiler. */
 export class LanguageService implements vscode.Disposable {
   private info: LanguageInfo;
+  private readonly bundled: LanguageInfo;
+  /** The compiler's answers about the files as they are now. */
+  private readonly answers = new Map<string, Promise<Answer | undefined>>();
+  private readonly limiter = new Limiter(2);
   private stdlib: Record<string, string> = {};
   private current: Project | undefined;
   private dirty = true;
@@ -55,9 +70,10 @@ export class LanguageService implements vscode.Disposable {
   ready: Promise<void>;
 
   constructor(context: vscode.ExtensionContext, private readonly compilers: CompilerManager, private readonly log: vscode.OutputChannel) {
-    this.info = JSON.parse(fs.readFileSync(context.asAbsolutePath("data/language.json"), "utf8")) as LanguageInfo;
+    this.info = this.bundled = JSON.parse(fs.readFileSync(context.asAbsolutePath("data/language.json"), "utf8")) as LanguageInfo;
     const touch = () => {
       this.dirty = true;
+      this.answers.clear();
     };
     const watcher = vscode.workspace.createFileSystemWatcher("**/*.me");
     this.disposables.push(
@@ -66,7 +82,9 @@ export class LanguageService implements vscode.Disposable {
       watcher.onDidCreate(touch),
       watcher.onDidDelete(touch),
       vscode.workspace.onDidChangeTextDocument(touch),
-      vscode.workspace.onDidOpenTextDocument(touch),
+      vscode.workspace.onDidOpenTextDocument(() => {
+        this.dirty = true; // the same content, read from another place
+      }),
       vscode.workspace.onDidCloseTextDocument(touch),
       vscode.workspace.onDidChangeWorkspaceFolders(() => {
         this.current = undefined;
@@ -97,13 +115,66 @@ export class LanguageService implements vscode.Disposable {
     try {
       const { info, stdlib } = await askCompiler(compiler.path);
       if (this.asked === key) {
-        this.info = { ...info, compiler: compiler.version?.raw ?? "unknown" };
+        this.info = completed({ ...info, compiler: compiler.version?.raw ?? "unknown" }, this.bundled);
+        this.answers.clear();
         this.stdlib = stdlib;
         this.current = undefined;
       }
     } catch (err) {
       this.log.appendLine(`could not ask ${compiler.path} about the language: ${err instanceof Error ? err.message : String(err)}`);
     }
+  }
+
+  /** Whether the installed compiler has a feature of `--list-keywords`. */
+  has(feature: string): boolean {
+    return this.asked !== "" && this.info !== this.bundled && this.info.features.includes(feature);
+  }
+
+  /** What the compiler says of the names in a program, unsaved edits included; undefined when it cannot say. */
+  symbols(file: string): Promise<Answer | undefined> {
+    let answer = this.answers.get(file);
+    if (!answer) {
+      answer = this.askSymbols(file).catch((err) => {
+        this.log.appendLine(`symbols of ${file} failed: ${err instanceof Error ? err.message : String(err)}`);
+        return undefined;
+      });
+      this.answers.set(file, answer);
+    }
+    return answer;
+  }
+
+  private async askSymbols(file: string): Promise<Answer | undefined> {
+    await this.ready;
+    const compiler = await this.compilers.resolve(true);
+    if (!compiler || !this.has("symbols")) {
+      return undefined;
+    }
+    return this.limiter.run(async () => {
+      const { project } = this;
+      const text = project.decls(file)?.lexed.text;
+      if (text === undefined) {
+        return undefined;
+      }
+      const unsaved = vscode.workspace.textDocuments.filter(
+        (d) => d.languageId === "meem" && d.isDirty && d.uri.scheme === "file" && d.fileName !== file
+      );
+      const dir = unsaved.length ? await fs.promises.mkdtemp(path.join(os.tmpdir(), "meem-symbols-")) : undefined;
+      try {
+        const overlays: Overlay[] = [];
+        for (const d of unsaved) {
+          const content = path.join(dir!, `${overlays.length}.me`);
+          await fs.promises.writeFile(content, d.getText());
+          overlays.push({ path: d.fileName, content });
+        }
+        const result = await runSymbols(compiler.path, file, { text, overlays });
+        // Positions in a text that changed meanwhile mean nothing.
+        return this.project.decls(file)?.lexed.text === text ? new Answer(this.project, file, result, realPath) : undefined;
+      } finally {
+        if (dir) {
+          await fs.promises.rm(dir, { recursive: true, force: true });
+        }
+      }
+    });
   }
 
   private read(file: string): { text: string; version: string } | undefined {

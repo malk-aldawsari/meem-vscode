@@ -1,5 +1,76 @@
 {
- "compiler": "0.20.2",
+ "compiler": "0.20.3",
+ "features": [
+  "check",
+  "json",
+  "stdin",
+  "list-keywords",
+  "strict",
+  "fix",
+  "debug-mem",
+  "modules",
+  "list-module",
+  "ffi",
+  "no-ffi",
+  "version",
+  "list-modules",
+  "list-types",
+  "overlay",
+  "build",
+  "self-test",
+  "emit-ir",
+  "errors-on-stderr",
+  "program-args",
+  "usage-on-stderr",
+  "build-opt",
+  "list-options",
+  "build-o0",
+  "cpu-native",
+  "stack-guard",
+  "defer",
+  "allocators",
+  "unsafe",
+  "no-unsafe",
+  "low-level",
+  "bit-operators",
+  "no-default-allocator",
+  "c-struct",
+  "c-string",
+  "function-pointer",
+  "error-handling",
+  "enums",
+  "no-system",
+  "errors-as-values",
+  "call-expression",
+  "enum-iteration",
+  "message-ids",
+  "numeric-escapes",
+  "number-bases",
+  "enum-values",
+  "opaque-c-struct",
+  "tuples",
+  "optional-struct",
+  "file-reader-writer",
+  "binary-files",
+  "text-bytes",
+  "system-error",
+  "fallible-function-pointers",
+  "tagged-union",
+  "generic-functions",
+  "generic-types",
+  "explicit-type-arguments",
+  "collections-library",
+  "warn-unproven",
+  "strict-memory",
+  "number-exponent",
+  "main-function",
+  "optional-return-type",
+  "no-void",
+  "symbols",
+  "check-library",
+  "builtin-signatures",
+  "standard-errors"
+ ],
  "keywords": [
   {
    "word": "if",
@@ -480,6 +551,28 @@
    "summary": "prints the values one after another with no separator, then a newline",
    "min_args": 0,
    "max_args": null,
+   "signatures": [
+    {
+     "label": "print(values T, ...)",
+     "params": [
+      {
+       "name": "values",
+       "type": "T",
+       "kind": "value",
+       "optional": false,
+       "variadic": true,
+       "ref": false
+      }
+     ],
+     "returns": null,
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": "printable"
+      }
+     ]
+    }
+   ],
    "returns": null,
    "reserved": true,
    "loop_only": false,
@@ -492,6 +585,111 @@
    "summary": "how many items a list, an array or a map holds, or how many characters a str holds",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "len(text str) i64",
+     "params": [
+      {
+       "name": "text",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "i64",
+     "type_params": []
+    },
+    {
+     "label": "len(items list[T]) i64",
+     "params": [
+      {
+       "name": "items",
+       "type": "list[T]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "i64",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": null
+      }
+     ]
+    },
+    {
+     "label": "len(table map[K, V]) i64",
+     "params": [
+      {
+       "name": "table",
+       "type": "map[K, V]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "i64",
+     "type_params": [
+      {
+       "name": "K",
+       "constraint": null
+      },
+      {
+       "name": "V",
+       "constraint": null
+      }
+     ]
+    },
+    {
+     "label": "len(items slice[T]) i64",
+     "params": [
+      {
+       "name": "items",
+       "type": "slice[T]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "i64",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": null
+      }
+     ]
+    },
+    {
+     "label": "len(items array[T, N]) i64",
+     "params": [
+      {
+       "name": "items",
+       "type": "array[T, N]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "i64",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": null
+      },
+      {
+       "name": "N",
+       "constraint": "size"
+      }
+     ]
+    }
+   ],
    "returns": "i64",
    "reserved": true,
    "loop_only": false,
@@ -504,6 +702,36 @@
    "summary": "appends a value to the end of the list",
    "min_args": 2,
    "max_args": 2,
+   "signatures": [
+    {
+     "label": "append(items list[T], value T)",
+     "params": [
+      {
+       "name": "items",
+       "type": "list[T]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "value",
+       "type": "T",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": null,
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": null
+      }
+     ]
+    }
+   ],
    "returns": null,
    "reserved": true,
    "loop_only": false,
@@ -518,6 +746,28 @@
    "summary": "reads a line from the user's input (after showing an optional message); nil at the end of the input (str? since 0.11.0, it used to be an empty string indistinguishable from an empty line)",
    "min_args": 0,
    "max_args": null,
+   "signatures": [
+    {
+     "label": "read_line(prompt T, ...) str?",
+     "params": [
+      {
+       "name": "prompt",
+       "type": "T",
+       "kind": "value",
+       "optional": false,
+       "variadic": true,
+       "ref": false
+      }
+     ],
+     "returns": "str?",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": "printable"
+      }
+     ]
+    }
+   ],
    "returns": "str?",
    "reserved": false,
    "loop_only": false,
@@ -527,10 +777,40 @@
    "name": "parse",
    "aliases": [],
    "usage": "parse(text, type)",
-   "summary": "reads the text as a number of the written type (i64, u8, f64...): !type, with error.InvalidFormat for text that is not a number, and error.OutOfRange for a number that does not fit in it",
+   "summary": "reads the text as a number of the written type (i64, u8, f64...) and returns (type, error?): error.InvalidFormat for text that is not a number, and error.OutOfRange for a number that does not fit in it",
    "min_args": 2,
    "max_args": 2,
-   "returns": "unknown",
+   "signatures": [
+    {
+     "label": "parse(text str, T) (T, error?)",
+     "params": [
+      {
+       "name": "text",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "type",
+       "type": "T",
+       "kind": "type",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "(T, error?)",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": "number"
+      }
+     ]
+    }
+   ],
+   "returns": "(T, error?)",
    "reserved": false,
    "loop_only": false,
    "type_args": [
@@ -544,7 +824,37 @@
    "summary": "adds two integers with defined wrapping on overflow (two's complement at their type's width), with no runtime error",
    "min_args": 2,
    "max_args": 2,
-   "returns": "unknown",
+   "signatures": [
+    {
+     "label": "wrapping_add(a T, b T) T",
+     "params": [
+      {
+       "name": "a",
+       "type": "T",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "b",
+       "type": "T",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "T",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": "integer"
+      }
+     ]
+    }
+   ],
+   "returns": "T",
    "reserved": false,
    "loop_only": false,
    "type_args": []
@@ -556,7 +866,37 @@
    "summary": "subtracts two integers with defined wrapping on overflow (two's complement at their type's width), with no runtime error",
    "min_args": 2,
    "max_args": 2,
-   "returns": "unknown",
+   "signatures": [
+    {
+     "label": "wrapping_sub(a T, b T) T",
+     "params": [
+      {
+       "name": "a",
+       "type": "T",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "b",
+       "type": "T",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "T",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": "integer"
+      }
+     ]
+    }
+   ],
+   "returns": "T",
    "reserved": false,
    "loop_only": false,
    "type_args": []
@@ -568,7 +908,37 @@
    "summary": "multiplies two integers with defined wrapping on overflow (two's complement at their type's width), with no runtime error",
    "min_args": 2,
    "max_args": 2,
-   "returns": "unknown",
+   "signatures": [
+    {
+     "label": "wrapping_mul(a T, b T) T",
+     "params": [
+      {
+       "name": "a",
+       "type": "T",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "b",
+       "type": "T",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "T",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": "integer"
+      }
+     ]
+    }
+   ],
+   "returns": "T",
    "reserved": false,
    "loop_only": false,
    "type_args": []
@@ -580,7 +950,41 @@
    "summary": "the value in the written integer type by cutting its bits (defined wrapping): wrapping(300, byte) is 44",
    "min_args": 2,
    "max_args": 2,
-   "returns": "unknown",
+   "signatures": [
+    {
+     "label": "wrapping(value A, B) B",
+     "params": [
+      {
+       "name": "value",
+       "type": "A",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "type",
+       "type": "B",
+       "kind": "type",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "B",
+     "type_params": [
+      {
+       "name": "A",
+       "constraint": "integer"
+      },
+      {
+       "name": "B",
+       "constraint": "integer"
+      }
+     ]
+    }
+   ],
+   "returns": "B",
    "reserved": false,
    "loop_only": false,
    "type_args": [
@@ -594,6 +998,36 @@
    "summary": "turns one single value (i64 and its siblings, f64, bool, char, nil) into text; a str stays as it is",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "str(value T[, a allocator]) str",
+     "params": [
+      {
+       "name": "value",
+       "type": "T",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "a",
+       "type": "allocator",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "str",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": "scalar"
+      }
+     ]
+    }
+   ],
    "returns": "str",
    "reserved": false,
    "loop_only": false,
@@ -606,7 +1040,69 @@
    "summary": "removes a key from the map and returns its value (since 0.13.0; a runtime error when it is not there, and the value is yours: free it if it is a string or a container you do not need), or the item at that index from the list (outside it is a runtime error)",
    "min_args": 2,
    "max_args": 2,
-   "returns": "the map's value type",
+   "signatures": [
+    {
+     "label": "remove(table map[K, V], key K) V",
+     "params": [
+      {
+       "name": "table",
+       "type": "map[K, V]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "key",
+       "type": "K",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "V",
+     "type_params": [
+      {
+       "name": "K",
+       "constraint": null
+      },
+      {
+       "name": "V",
+       "constraint": null
+      }
+     ]
+    },
+    {
+     "label": "remove(items list[T], index i64)",
+     "params": [
+      {
+       "name": "items",
+       "type": "list[T]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "index",
+       "type": "i64",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": null,
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": null
+      }
+     ]
+    }
+   ],
+   "returns": "V",
    "reserved": false,
    "loop_only": false,
    "type_args": []
@@ -618,7 +1114,37 @@
    "summary": "an independent deep copy of a list, a map, a struct or an array (with every container inside it), or a copy of a str (since 0.13.0), from the allocator if passed and otherwise from the default; strings inside containers are shared, not copied",
    "min_args": 1,
    "max_args": 1,
-   "returns": "the same type as the argument",
+   "signatures": [
+    {
+     "label": "copy(value T[, a allocator]) T",
+     "params": [
+      {
+       "name": "value",
+       "type": "T",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "a",
+       "type": "allocator",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "T",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": null
+      }
+     ]
+    }
+   ],
+   "returns": "T",
    "reserved": false,
    "loop_only": false,
    "type_args": []
@@ -630,7 +1156,37 @@
    "summary": "a new list from the allocator with the same items as the list (a one-level copy: the containers and strings in it are shared); it grows from its allocator and is freed with free (0.7.0)",
    "min_args": 1,
    "max_args": 1,
-   "returns": "the same list type",
+   "signatures": [
+    {
+     "label": "list_of(items list[T], a allocator) list[T]",
+     "params": [
+      {
+       "name": "items",
+       "type": "list[T]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "a",
+       "type": "allocator",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "list[T]",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": null
+      }
+     ]
+    }
+   ],
+   "returns": "list[T]",
    "reserved": false,
    "loop_only": false,
    "type_args": []
@@ -642,6 +1198,23 @@
    "summary": "ends the program with a runtime error (exit code 3) and its message: for a programmer's mistake that cannot be carried on from",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "panic(message str)",
+     "params": [
+      {
+       "name": "message",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": null,
+     "type_params": []
+    }
+   ],
    "returns": null,
    "reserved": false,
    "loop_only": false,
@@ -654,7 +1227,37 @@
    "summary": "allocates a new slot on the heap holding the value and returns a pointer to it (from the allocator if passed, otherwise from the default)",
    "min_args": 1,
    "max_args": 2,
-   "returns": "pointer[the value's type]",
+   "signatures": [
+    {
+     "label": "new(value T[, a allocator]) pointer[T]",
+     "params": [
+      {
+       "name": "value",
+       "type": "T",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "a",
+       "type": "allocator",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "pointer[T]",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": null
+      }
+     ]
+    }
+   ],
+   "returns": "pointer[T]",
    "reserved": false,
    "loop_only": false,
    "type_args": []
@@ -666,7 +1269,29 @@
    "summary": "the slot the pointer points at: it is read and assigned to (deref(p) = value)",
    "min_args": 1,
    "max_args": 1,
-   "returns": "the pointee's type",
+   "signatures": [
+    {
+     "label": "deref(p pointer[T]) T",
+     "params": [
+      {
+       "name": "p",
+       "type": "pointer[T]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "T",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": null
+      }
+     ]
+    }
+   ],
+   "returns": "T",
    "reserved": false,
    "loop_only": false,
    "type_args": []
@@ -678,6 +1303,170 @@
    "summary": "frees the slot the pointer points at and makes the pointer nil (with the allocator that allocated it; if left out, the default)",
    "min_args": 1,
    "max_args": 2,
+   "signatures": [
+    {
+     "label": "free(p pointer[T][, a allocator])",
+     "params": [
+      {
+       "name": "p",
+       "type": "pointer[T]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "a",
+       "type": "allocator",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": null,
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": null
+      }
+     ]
+    },
+    {
+     "label": "free(items list[T][, a allocator])",
+     "params": [
+      {
+       "name": "items",
+       "type": "list[T]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "a",
+       "type": "allocator",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": null,
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": null
+      }
+     ]
+    },
+    {
+     "label": "free(table map[K, V][, a allocator])",
+     "params": [
+      {
+       "name": "table",
+       "type": "map[K, V]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "a",
+       "type": "allocator",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": null,
+     "type_params": [
+      {
+       "name": "K",
+       "constraint": null
+      },
+      {
+       "name": "V",
+       "constraint": null
+      }
+     ]
+    },
+    {
+     "label": "free(text str[, a allocator])",
+     "params": [
+      {
+       "name": "text",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "a",
+       "type": "allocator",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": null,
+     "type_params": []
+    },
+    {
+     "label": "free(items slice[T][, a allocator])",
+     "params": [
+      {
+       "name": "items",
+       "type": "slice[T]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "a",
+       "type": "allocator",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": null,
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": null
+      }
+     ]
+    },
+    {
+     "label": "free(text c_str[, a allocator])",
+     "params": [
+      {
+       "name": "text",
+       "type": "c_str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "a",
+       "type": "allocator",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": null,
+     "type_params": []
+    }
+   ],
    "returns": null,
    "reserved": false,
    "loop_only": false,
@@ -690,6 +1479,39 @@
    "summary": "splits the text at every occurrence of the separator into a list of strings",
    "min_args": 2,
    "max_args": 2,
+   "signatures": [
+    {
+     "label": "split(text str, separator str[, a allocator]) list[str]",
+     "params": [
+      {
+       "name": "text",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "separator",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "a",
+       "type": "allocator",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "list[str]",
+     "type_params": []
+    }
+   ],
    "returns": "list[str]",
    "reserved": false,
    "loop_only": false,
@@ -702,6 +1524,39 @@
    "summary": "joins a list of strings into one string with the separator between them",
    "min_args": 2,
    "max_args": 2,
+   "signatures": [
+    {
+     "label": "join(parts list[str], separator str[, a allocator]) str",
+     "params": [
+      {
+       "name": "parts",
+       "type": "list[str]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "separator",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "a",
+       "type": "allocator",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "str",
+     "type_params": []
+    }
+   ],
    "returns": "str",
    "reserved": false,
    "loop_only": false,
@@ -714,6 +1569,47 @@
    "summary": "replaces every occurrence of the old text with the new one",
    "min_args": 3,
    "max_args": 3,
+   "signatures": [
+    {
+     "label": "replace(text str, old str, new str[, a allocator]) str",
+     "params": [
+      {
+       "name": "text",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "old",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "new",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "a",
+       "type": "allocator",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "str",
+     "type_params": []
+    }
+   ],
    "returns": "str",
    "reserved": false,
    "loop_only": false,
@@ -726,6 +1622,31 @@
    "summary": "turns Latin letters into upper case",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "upper(text str[, a allocator]) str",
+     "params": [
+      {
+       "name": "text",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "a",
+       "type": "allocator",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "str",
+     "type_params": []
+    }
+   ],
    "returns": "str",
    "reserved": false,
    "loop_only": false,
@@ -738,6 +1659,31 @@
    "summary": "turns Latin letters into lower case",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "lower(text str[, a allocator]) str",
+     "params": [
+      {
+       "name": "text",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "a",
+       "type": "allocator",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "str",
+     "type_params": []
+    }
+   ],
    "returns": "str",
    "reserved": false,
    "loop_only": false,
@@ -750,6 +1696,36 @@
    "summary": "builds a new string from single values (strings, integers, fractions, booleans and characters) as '+' joins them, from the allocator (since 0.20.0 the allocator is required: '+' is the default-allocator form)",
    "min_args": 1,
    "max_args": null,
+   "signatures": [
+    {
+     "label": "concat(parts T, ..., a allocator) str",
+     "params": [
+      {
+       "name": "parts",
+       "type": "T",
+       "kind": "value",
+       "optional": false,
+       "variadic": true,
+       "ref": false
+      },
+      {
+       "name": "a",
+       "type": "allocator",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "str",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": "scalar"
+      }
+     ]
+    }
+   ],
    "returns": "str",
    "reserved": false,
    "loop_only": false,
@@ -762,6 +1738,39 @@
    "summary": "a part of the text (counted in characters) as a view over its own bytes, with no allocation and no copy (0.7.0); it lives as long as the original text does, and is never freed",
    "min_args": 2,
    "max_args": 3,
+   "signatures": [
+    {
+     "label": "sub(text str, start i64[, end i64]) str",
+     "params": [
+      {
+       "name": "text",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "start",
+       "type": "i64",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "end",
+       "type": "i64",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "str",
+     "type_params": []
+    }
+   ],
    "returns": "str",
    "reserved": false,
    "loop_only": false,
@@ -774,6 +1783,54 @@
    "summary": "consecutive numbers for a for loop, from start up to but not including end",
    "min_args": 1,
    "max_args": 3,
+   "signatures": [
+    {
+     "label": "range(end i64)",
+     "params": [
+      {
+       "name": "end",
+       "type": "i64",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": null,
+     "type_params": []
+    },
+    {
+     "label": "range(start i64, end i64[, step i64])",
+     "params": [
+      {
+       "name": "start",
+       "type": "i64",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "end",
+       "type": "i64",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "step",
+       "type": "i64",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": null,
+     "type_params": []
+    }
+   ],
    "returns": null,
    "reserved": false,
    "loop_only": true,
@@ -786,6 +1843,23 @@
    "summary": "an allocator that takes blocks from its parent and allocates from them in sequence; reset(a) returns them all at once (free alone returns nothing)",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "arena(parent allocator) allocator",
+     "params": [
+      {
+       "name": "parent",
+       "type": "allocator",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "allocator",
+     "type_params": []
+    }
+   ],
    "returns": "allocator",
    "reserved": false,
    "loop_only": false,
@@ -798,6 +1872,23 @@
    "summary": "an allocator that wraps its parent and records every block: it catches a double free and a free with another allocator, and reports whatever was not freed at reset or at the end of the program",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "tracker(parent allocator) allocator",
+     "params": [
+      {
+       "name": "parent",
+       "type": "allocator",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "allocator",
+     "type_params": []
+    }
+   ],
    "returns": "allocator",
    "reserved": false,
    "loop_only": false,
@@ -810,6 +1901,23 @@
    "summary": "an allocator that allocates in sequence from the bytes of a given slice, with no system call; allocating from it after it fills is a runtime error (or error.OutOfMemory with try_alloc). free on it returns nothing",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "fixed_buffer(buffer slice[byte]) allocator",
+     "params": [
+      {
+       "name": "buffer",
+       "type": "slice[byte]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "allocator",
+     "type_params": []
+    }
+   ],
    "returns": "allocator",
    "reserved": false,
    "loop_only": false,
@@ -822,6 +1930,23 @@
    "summary": "ends an arena (returning all of its blocks to its parent) or a tracker (reporting whatever was not freed); the allocator is not used afterwards",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "reset(a allocator)",
+     "params": [
+      {
+       "name": "a",
+       "type": "allocator",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": null,
+     "type_params": []
+    }
+   ],
    "returns": null,
    "reserved": false,
    "loop_only": false,
@@ -834,7 +1959,45 @@
    "summary": "allocates a block of adjacent zeroed items and returns a slice over it (indexing it is bounds-checked); from the allocator if passed and otherwise from the default, and it is freed with free(slice[, allocator])",
    "min_args": 2,
    "max_args": 3,
-   "returns": "slice[type]",
+   "signatures": [
+    {
+     "label": "alloc(T, count i64[, a allocator]) slice[T]",
+     "params": [
+      {
+       "name": "type",
+       "type": "T",
+       "kind": "type",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "count",
+       "type": "i64",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "a",
+       "type": "allocator",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "slice[T]",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": null
+      }
+     ]
+    }
+   ],
+   "returns": "slice[T]",
    "reserved": false,
    "loop_only": false,
    "type_args": [
@@ -845,10 +2008,48 @@
    "name": "try_alloc",
    "aliases": [],
    "usage": "try_alloc(type, count[, allocator])",
-   "summary": "like alloc, but it returns !slice: error.OutOfMemory when the allocation fails, instead of the runtime error",
+   "summary": "like alloc, but it returns (slice[type], error?): error.OutOfMemory when the allocation fails, instead of the runtime error",
    "min_args": 2,
    "max_args": 3,
-   "returns": "!slice[type]",
+   "signatures": [
+    {
+     "label": "try_alloc(T, count i64[, a allocator]) (slice[T], error?)",
+     "params": [
+      {
+       "name": "type",
+       "type": "T",
+       "kind": "type",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "count",
+       "type": "i64",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "a",
+       "type": "allocator",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "(slice[T], error?)",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": null
+      }
+     ]
+    }
+   ],
+   "returns": "(slice[T], error?)",
    "reserved": false,
    "loop_only": false,
    "type_args": [
@@ -862,7 +2063,45 @@
    "summary": "allocates a block and returns a pointer to its start, whose indexing is not bounds-checked (inside danger); it is freed with free(pointer[, allocator])",
    "min_args": 2,
    "max_args": 3,
-   "returns": "pointer[type]",
+   "signatures": [
+    {
+     "label": "alloc_raw(T, count i64[, a allocator]) pointer[T]",
+     "params": [
+      {
+       "name": "type",
+       "type": "T",
+       "kind": "type",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "count",
+       "type": "i64",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "a",
+       "type": "allocator",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "pointer[T]",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": null
+      }
+     ]
+    }
+   ],
+   "returns": "pointer[T]",
    "reserved": false,
    "loop_only": false,
    "type_args": [
@@ -876,6 +2115,28 @@
    "summary": "how many bytes one item of this type takes in a block or a slice",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "size_of(T) i64",
+     "params": [
+      {
+       "name": "type",
+       "type": "T",
+       "kind": "type",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "i64",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": null
+      }
+     ]
+    }
+   ],
    "returns": "i64",
    "reserved": false,
    "loop_only": false,
@@ -890,6 +2151,31 @@
    "summary": "a copy of the text ending in a zero for C functions (char *, the type c_str), allocated from the allocator if passed and otherwise from the default; it is freed with free(s[, allocator])",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "c_str(text str[, a allocator]) c_str",
+     "params": [
+      {
+       "name": "text",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "a",
+       "type": "allocator",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "c_str",
+     "type_params": []
+    }
+   ],
    "returns": "c_str",
    "reserved": false,
    "loop_only": false,
@@ -902,6 +2188,23 @@
    "summary": "a str viewing the bytes of a c_str with no copy, its length up to the first zero (inside danger); it stays valid as long as the memory does. A c_str whose value is nil gives nil (str? since 0.11.0)",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "from_c_str(s c_str) str?",
+     "params": [
+      {
+       "name": "s",
+       "type": "c_str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "str?",
+     "type_params": []
+    }
+   ],
    "returns": "str?",
    "reserved": false,
    "loop_only": false,
@@ -914,7 +2217,37 @@
    "summary": "a slice over a block: a pointer and a length that do not own the block; indexing it is bounds-checked (made inside danger)",
    "min_args": 2,
    "max_args": 2,
-   "returns": "slice[the block's item type]",
+   "signatures": [
+    {
+     "label": "slice(p pointer[T], length i64) slice[T]",
+     "params": [
+      {
+       "name": "p",
+       "type": "pointer[T]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "length",
+       "type": "i64",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "slice[T]",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": null
+      }
+     ]
+    }
+   ],
+   "returns": "slice[T]",
    "reserved": false,
    "loop_only": false,
    "type_args": []
@@ -926,7 +2259,45 @@
    "summary": "a slice over memory that came from a C library (inside danger; the length is the writer's responsibility)",
    "min_args": 3,
    "max_args": 3,
-   "returns": "slice[type]",
+   "signatures": [
+    {
+     "label": "raw_slice(p raw_pointer, T, length i64) slice[T]",
+     "params": [
+      {
+       "name": "p",
+       "type": "raw_pointer",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "type",
+       "type": "T",
+       "kind": "type",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "length",
+       "type": "i64",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "slice[T]",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": null
+      }
+     ]
+    }
+   ],
+   "returns": "slice[T]",
    "reserved": false,
    "loop_only": false,
    "type_args": [
@@ -940,7 +2311,45 @@
    "summary": "a part of a slice: from the index `from` up to but not including `to`, over the same memory (bounds-checked)",
    "min_args": 3,
    "max_args": 3,
-   "returns": "a slice of the same type",
+   "signatures": [
+    {
+     "label": "chunk(items slice[T], start i64, end i64) slice[T]",
+     "params": [
+      {
+       "name": "items",
+       "type": "slice[T]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "start",
+       "type": "i64",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "end",
+       "type": "i64",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "slice[T]",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": null
+      }
+     ]
+    }
+   ],
+   "returns": "slice[T]",
    "reserved": false,
    "loop_only": false,
    "type_args": []
@@ -954,7 +2363,41 @@
    "summary": "reinterprets a pointer or a slice as another type: pointer[A] to pointer[B] or raw_pointer, slice[A] to slice[B] (inside danger)",
    "min_args": 2,
    "max_args": 2,
-   "returns": "the requested type",
+   "signatures": [
+    {
+     "label": "convert(value A, B) B",
+     "params": [
+      {
+       "name": "value",
+       "type": "A",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "type",
+       "type": "B",
+       "kind": "type",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "B",
+     "type_params": [
+      {
+       "name": "A",
+       "constraint": "pointer"
+      },
+      {
+       "name": "B",
+       "constraint": "pointer"
+      }
+     ]
+    }
+   ],
+   "returns": "B",
    "reserved": false,
    "loop_only": false,
    "type_args": [
@@ -968,6 +2411,28 @@
    "summary": "the value in the type 'i8': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "i8(value T) i8",
+     "params": [
+      {
+       "name": "value",
+       "type": "T",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "i8",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": "scalar"
+      }
+     ]
+    }
+   ],
    "returns": "i8",
    "reserved": false,
    "loop_only": false,
@@ -980,6 +2445,28 @@
    "summary": "the value in the type 'i16': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "i16(value T) i16",
+     "params": [
+      {
+       "name": "value",
+       "type": "T",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "i16",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": "scalar"
+      }
+     ]
+    }
+   ],
    "returns": "i16",
    "reserved": false,
    "loop_only": false,
@@ -992,6 +2479,28 @@
    "summary": "the value in the type 'i32': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "i32(value T) i32",
+     "params": [
+      {
+       "name": "value",
+       "type": "T",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "i32",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": "scalar"
+      }
+     ]
+    }
+   ],
    "returns": "i32",
    "reserved": false,
    "loop_only": false,
@@ -1004,6 +2513,28 @@
    "summary": "the value in the type 'i64': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "i64(value T) i64",
+     "params": [
+      {
+       "name": "value",
+       "type": "T",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "i64",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": "scalar"
+      }
+     ]
+    }
+   ],
    "returns": "i64",
    "reserved": false,
    "loop_only": false,
@@ -1018,6 +2549,28 @@
    "summary": "the value in the type 'u8': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "u8(value T) u8",
+     "params": [
+      {
+       "name": "value",
+       "type": "T",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "u8",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": "scalar"
+      }
+     ]
+    }
+   ],
    "returns": "u8",
    "reserved": false,
    "loop_only": false,
@@ -1030,6 +2583,28 @@
    "summary": "the value in the type 'u16': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "u16(value T) u16",
+     "params": [
+      {
+       "name": "value",
+       "type": "T",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "u16",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": "scalar"
+      }
+     ]
+    }
+   ],
    "returns": "u16",
    "reserved": false,
    "loop_only": false,
@@ -1042,6 +2617,28 @@
    "summary": "the value in the type 'u32': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "u32(value T) u32",
+     "params": [
+      {
+       "name": "value",
+       "type": "T",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "u32",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": "scalar"
+      }
+     ]
+    }
+   ],
    "returns": "u32",
    "reserved": false,
    "loop_only": false,
@@ -1054,6 +2651,28 @@
    "summary": "the value in the type 'u64': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "u64(value T) u64",
+     "params": [
+      {
+       "name": "value",
+       "type": "T",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "u64",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": "scalar"
+      }
+     ]
+    }
+   ],
    "returns": "u64",
    "reserved": false,
    "loop_only": false,
@@ -1066,6 +2685,28 @@
    "summary": "the value in the type 'f32': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "f32(value T) f32",
+     "params": [
+      {
+       "name": "value",
+       "type": "T",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "f32",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": "scalar"
+      }
+     ]
+    }
+   ],
    "returns": "f32",
    "reserved": false,
    "loop_only": false,
@@ -1078,6 +2719,28 @@
    "summary": "the value in the type 'f64': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "f64(value T) f64",
+     "params": [
+      {
+       "name": "value",
+       "type": "T",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "f64",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": "scalar"
+      }
+     ]
+    }
+   ],
    "returns": "f64",
    "reserved": false,
    "loop_only": false,
@@ -1090,6 +2753,14 @@
    "summary": "has standard input ended (so read_line has no further line to read)?",
    "min_args": 0,
    "max_args": 0,
+   "signatures": [
+    {
+     "label": "eof() bool",
+     "params": [],
+     "returns": "bool",
+     "type_params": []
+    }
+   ],
    "returns": "bool",
    "reserved": false,
    "loop_only": false,
@@ -1102,6 +2773,31 @@
    "summary": "a copy of the error's message (what followed 'with' when it was made) as text from the allocator, or nil when it has no message or its context was overwritten (since 0.12.0; it used to be an empty string). An empty message is nil too",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "message(e error[, a allocator]) str?",
+     "params": [
+      {
+       "name": "e",
+       "type": "error",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "a",
+       "type": "allocator",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "str?",
+     "type_params": []
+    }
+   ],
    "returns": "str?",
    "reserved": false,
    "loop_only": false,
@@ -1114,6 +2810,23 @@
    "summary": "the earlier error that caused this one (after \"from\" when it was made), or nil",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "cause(e error) error?",
+     "params": [
+      {
+       "name": "e",
+       "type": "error",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "error?",
+     "type_params": []
+    }
+   ],
    "returns": "error?",
    "reserved": false,
    "loop_only": false,
@@ -1126,6 +2839,23 @@
    "summary": "the system error number (errno) carried by the error, or 0",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "errno(e error) i64",
+     "params": [
+      {
+       "name": "e",
+       "type": "error",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "i64",
+     "type_params": []
+    }
+   ],
    "returns": "i64",
    "reserved": false,
    "loop_only": false,
@@ -1138,6 +2868,23 @@
    "summary": "the error's name alone as text (without its message and cause), with no allocation: for a map key or a comparison",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "error_name(e error) str",
+     "params": [
+      {
+       "name": "e",
+       "type": "error",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "str",
+     "type_params": []
+    }
+   ],
    "returns": "str",
    "reserved": false,
    "loop_only": false,
@@ -1150,6 +2897,59 @@
    "summary": "the index of the part's first occurrence in the text (counted in characters, from 0), or the index of the first item equal to the value in the list; nil when it is not there (i64? since 0.11.0, it used to be -1)",
    "min_args": 2,
    "max_args": 2,
+   "signatures": [
+    {
+     "label": "find(text str, part str) i64?",
+     "params": [
+      {
+       "name": "text",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "part",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "i64?",
+     "type_params": []
+    },
+    {
+     "label": "find(items list[T], value T) i64?",
+     "params": [
+      {
+       "name": "items",
+       "type": "list[T]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "value",
+       "type": "T",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "i64?",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": "comparable"
+      }
+     ]
+    }
+   ],
    "returns": "i64?",
    "reserved": false,
    "loop_only": false,
@@ -1162,6 +2962,91 @@
    "summary": "does the part appear in the text, or the value in the list, or the key in the map?",
    "min_args": 2,
    "max_args": 2,
+   "signatures": [
+    {
+     "label": "contains(text str, part str) bool",
+     "params": [
+      {
+       "name": "text",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "part",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "bool",
+     "type_params": []
+    },
+    {
+     "label": "contains(items list[T], value T) bool",
+     "params": [
+      {
+       "name": "items",
+       "type": "list[T]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "value",
+       "type": "T",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "bool",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": "comparable"
+      }
+     ]
+    },
+    {
+     "label": "contains(table map[K, V], key K) bool",
+     "params": [
+      {
+       "name": "table",
+       "type": "map[K, V]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "key",
+       "type": "K",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "bool",
+     "type_params": [
+      {
+       "name": "K",
+       "constraint": null
+      },
+      {
+       "name": "V",
+       "constraint": null
+      }
+     ]
+    }
+   ],
    "returns": "bool",
    "reserved": false,
    "loop_only": false,
@@ -1174,6 +3059,23 @@
    "summary": "the text without the spaces at its start and end (space, \\t, \\n, \\r, \\v, \\f), as a view over its own bytes with no allocation (like sub)",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "trim(text str) str",
+     "params": [
+      {
+       "name": "text",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "str",
+     "type_params": []
+    }
+   ],
    "returns": "str",
    "reserved": false,
    "loop_only": false,
@@ -1186,6 +3088,31 @@
    "summary": "does the text start with the prefix? (an empty prefix: true)",
    "min_args": 2,
    "max_args": 2,
+   "signatures": [
+    {
+     "label": "starts_with(text str, prefix str) bool",
+     "params": [
+      {
+       "name": "text",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "prefix",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "bool",
+     "type_params": []
+    }
+   ],
    "returns": "bool",
    "reserved": false,
    "loop_only": false,
@@ -1198,6 +3125,31 @@
    "summary": "does the text end with the suffix? (an empty suffix: true)",
    "min_args": 2,
    "max_args": 2,
+   "signatures": [
+    {
+     "label": "ends_with(text str, suffix str) bool",
+     "params": [
+      {
+       "name": "text",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "suffix",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "bool",
+     "type_params": []
+    }
+   ],
    "returns": "bool",
    "reserved": false,
    "loop_only": false,
@@ -1210,6 +3162,44 @@
    "summary": "inserts the value before the item at that index (0 to the list's length; the length means at its end, as append does)",
    "min_args": 3,
    "max_args": 3,
+   "signatures": [
+    {
+     "label": "insert(items list[T], index i64, value T)",
+     "params": [
+      {
+       "name": "items",
+       "type": "list[T]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "index",
+       "type": "i64",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "value",
+       "type": "T",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": null,
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": null
+      }
+     ]
+    }
+   ],
    "returns": null,
    "reserved": false,
    "loop_only": false,
@@ -1222,6 +3212,28 @@
    "summary": "sorts a list of integers, fractions or strings in place, ascending. A not-a-number fraction goes last; strings go by code point (not Arabic dictionary order)",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "sort(items list[T])",
+     "params": [
+      {
+       "name": "items",
+       "type": "list[T]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": null,
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": "ordered"
+      }
+     ]
+    }
+   ],
    "returns": null,
    "reserved": false,
    "loop_only": false,
@@ -1234,6 +3246,36 @@
    "summary": "sorts the list in place with a comparator: before(a, b) is true when a comes before b. A stable sort (equals keep their order), and for any item type (since 0.8.0)",
    "min_args": 2,
    "max_args": 2,
+   "signatures": [
+    {
+     "label": "sort_by(items list[T], before func(T, T) bool)",
+     "params": [
+      {
+       "name": "items",
+       "type": "list[T]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "before",
+       "type": "func(T, T) bool",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": null,
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": null
+      }
+     ]
+    }
+   ],
    "returns": null,
    "reserved": false,
    "loop_only": false,
@@ -1246,6 +3288,28 @@
    "summary": "reverses the order of the list's items in place",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "reverse(items list[T])",
+     "params": [
+      {
+       "name": "items",
+       "type": "list[T]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": null,
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": null
+      }
+     ]
+    }
+   ],
    "returns": null,
    "reserved": false,
    "loop_only": false,
@@ -1258,7 +3322,41 @@
    "summary": "a new list of the map's keys in insertion order, from the allocator (if left out, the default); string keys are copies",
    "min_args": 1,
    "max_args": 1,
-   "returns": "list[the key type]",
+   "signatures": [
+    {
+     "label": "keys(table map[K, V][, a allocator]) list[K]",
+     "params": [
+      {
+       "name": "table",
+       "type": "map[K, V]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "a",
+       "type": "allocator",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "list[K]",
+     "type_params": [
+      {
+       "name": "K",
+       "constraint": null
+      },
+      {
+       "name": "V",
+       "constraint": null
+      }
+     ]
+    }
+   ],
+   "returns": "list[K]",
    "reserved": false,
    "loop_only": false,
    "type_args": []
@@ -1270,7 +3368,41 @@
    "summary": "a new list of the map's values in insertion order, from the allocator (if left out, the default); the values themselves are not copied (a list in the map is that same list)",
    "min_args": 1,
    "max_args": 1,
-   "returns": "list[the value type]",
+   "signatures": [
+    {
+     "label": "values(table map[K, V][, a allocator]) list[V]",
+     "params": [
+      {
+       "name": "table",
+       "type": "map[K, V]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "a",
+       "type": "allocator",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "list[V]",
+     "type_params": [
+      {
+       "name": "K",
+       "constraint": null
+      },
+      {
+       "name": "V",
+       "constraint": null
+      }
+     ]
+    }
+   ],
+   "returns": "list[V]",
    "reserved": false,
    "loop_only": false,
    "type_args": []
@@ -1282,6 +3414,23 @@
    "summary": "how many bytes the text holds in UTF-8 (not how many characters, as len gives), at no cost",
    "min_args": 1,
    "max_args": 1,
+   "signatures": [
+    {
+     "label": "byte_len(text str) i64",
+     "params": [
+      {
+       "name": "text",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "i64",
+     "type_params": []
+    }
+   ],
    "returns": "i64",
    "reserved": false,
    "loop_only": false,
@@ -1294,6 +3443,31 @@
    "summary": "the byte at that index (from 0) in the text, as a number from 0 to 255; outside the text is a runtime error",
    "min_args": 2,
    "max_args": 2,
+   "signatures": [
+    {
+     "label": "byte_at(text str, index i64) i64",
+     "params": [
+      {
+       "name": "text",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "index",
+       "type": "i64",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "i64",
+     "type_params": []
+    }
+   ],
    "returns": "i64",
    "reserved": false,
    "loop_only": false,
@@ -1306,6 +3480,39 @@
    "summary": "a part of the text by byte positions, a view with no allocation like sub; both ends must fall on a UTF-8 character boundary or it is a runtime error, so the text stays valid. What falls outside the text is clipped to its ends",
    "min_args": 2,
    "max_args": 3,
+   "signatures": [
+    {
+     "label": "byte_slice(text str, start i64[, end i64]) str",
+     "params": [
+      {
+       "name": "text",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "start",
+       "type": "i64",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "end",
+       "type": "i64",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "str",
+     "type_params": []
+    }
+   ],
    "returns": "str",
    "reserved": false,
    "loop_only": false,
@@ -1318,6 +3525,39 @@
    "summary": "the index of the part's first occurrence in the text in bytes (from the index `from` if passed), or nil when it is not there",
    "min_args": 2,
    "max_args": 3,
+   "signatures": [
+    {
+     "label": "find_byte(text str, part str[, start i64]) i64?",
+     "params": [
+      {
+       "name": "text",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "part",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "start",
+       "type": "i64",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "i64?",
+     "type_params": []
+    }
+   ],
    "returns": "i64?",
    "reserved": false,
    "loop_only": false,
@@ -1330,6 +3570,31 @@
    "summary": "a copy of the text's bytes as a slice[byte] (for binary writing, the network and C); it is freed with free(s[, allocator])",
    "min_args": 1,
    "max_args": 2,
+   "signatures": [
+    {
+     "label": "bytes(text str[, a allocator]) slice[byte]",
+     "params": [
+      {
+       "name": "text",
+       "type": "str",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "a",
+       "type": "allocator",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "slice[byte]",
+     "type_params": []
+    }
+   ],
    "returns": "slice[byte]",
    "reserved": false,
    "loop_only": false,
@@ -1342,10 +3607,81 @@
    "summary": "an independent str from the bytes of a slice[byte] after a UTF-8 check; NotText when they are not UTF-8 or hold a zero byte. The caller owns it and frees it with free",
    "min_args": 1,
    "max_args": 2,
-   "returns": "!str",
+   "signatures": [
+    {
+     "label": "str_from_bytes(data slice[byte][, a allocator]) (str, error?)",
+     "params": [
+      {
+       "name": "data",
+       "type": "slice[byte]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "a",
+       "type": "allocator",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "(str, error?)",
+     "type_params": []
+    }
+   ],
+   "returns": "(str, error?)",
    "reserved": false,
    "loop_only": false,
    "type_args": []
+  }
+ ],
+ "standard_errors": [
+  {
+   "name": "NotFound",
+   "description": "there is nothing by this name (a file, a directory, a variable)"
+  },
+  {
+   "name": "PermissionDenied",
+   "description": "the system refused access"
+  },
+  {
+   "name": "AlreadyExists",
+   "description": "something by this name is already there"
+  },
+  {
+   "name": "NotAFile",
+   "description": "the path is a directory, and a file is needed"
+  },
+  {
+   "name": "NotADirectory",
+   "description": "the path is not a directory"
+  },
+  {
+   "name": "NotText",
+   "description": "the bytes are not UTF-8 text, or hold a zero byte"
+  },
+  {
+   "name": "TooLarge",
+   "description": "the content is bigger than what is accepted"
+  },
+  {
+   "name": "InvalidFormat",
+   "description": "the text is not in the expected form (parse)"
+  },
+  {
+   "name": "OutOfRange",
+   "description": "the value does not fit in the range (parse)"
+  },
+  {
+   "name": "OutOfMemory",
+   "description": "an allocation failed (try_alloc)"
+  },
+  {
+   "name": "SystemFailure",
+   "description": "another system error; errno(e) gives its number"
   }
  ],
  "modules": {
@@ -1354,14 +3690,19 @@
    "functions": [
     {
      "name": "stack_of",
-     "usage": "stack_of(items list[T])",
+     "usage": "stack_of[T](items list[T])",
+     "type_params": [
+      "T"
+     ],
      "params": [
       {
        "name": "items",
-       "type": "list[T]"
+       "type": "list[T]",
+       "ref": false
       }
      ],
      "returns": "Stack[T]",
+     "extern": false,
      "summary": "A stack from items (and for an empty one pass an empty list with its type written:",
      "doc": [
       "A stack from items (and for an empty one pass an empty list with its type written:",
@@ -1373,14 +3714,19 @@
     },
     {
      "name": "queue_of",
-     "usage": "queue_of(items list[T])",
+     "usage": "queue_of[T](items list[T])",
+     "type_params": [
+      "T"
+     ],
      "params": [
       {
        "name": "items",
-       "type": "list[T]"
+       "type": "list[T]",
+       "ref": false
       }
      ],
      "returns": "Queue[T]",
+     "extern": false,
      "summary": "A queue from items, the first of them the front of the queue.",
      "doc": [
       "A queue from items, the first of them the front of the queue.",
@@ -1390,14 +3736,19 @@
     },
     {
      "name": "set_of",
-     "usage": "set_of(items list[T])",
+     "usage": "set_of[T](items list[T])",
+     "type_params": [
+      "T"
+     ],
      "params": [
       {
        "name": "items",
-       "type": "list[T]"
+       "type": "list[T]",
+       "ref": false
       }
      ],
      "returns": "Set[T]",
+     "extern": false,
      "summary": "A set from the items of a list (a repeat is merged). It requires that T be hashable.",
      "doc": [
       "A set from the items of a list (a repeat is merged). It requires that T be hashable.",
@@ -1407,18 +3758,24 @@
     },
     {
      "name": "push",
-     "usage": "push(s Stack[T], item T)",
+     "usage": "push[T](s &Stack[T], item T)",
+     "type_params": [
+      "T"
+     ],
      "params": [
       {
        "name": "s",
-       "type": "Stack[T]"
+       "type": "Stack[T]",
+       "ref": true
       },
       {
        "name": "item",
-       "type": "T"
+       "type": "T",
+       "ref": false
       }
      ],
-     "returns": "void",
+     "returns": null,
+     "extern": false,
      "summary": "Puts `item` on top of the stack.",
      "doc": [
       "Puts `item` on top of the stack.",
@@ -1428,14 +3785,19 @@
     },
     {
      "name": "pop",
-     "usage": "pop(s Stack[T])",
+     "usage": "pop[T](s &Stack[T])",
+     "type_params": [
+      "T"
+     ],
      "params": [
       {
        "name": "s",
-       "type": "Stack[T]"
+       "type": "Stack[T]",
+       "ref": true
       }
      ],
      "returns": "T?",
+     "extern": false,
      "summary": "Takes the top of the stack and returns it, or nil when the stack is empty.",
      "doc": [
       "Takes the top of the stack and returns it, or nil when the stack is empty.",
@@ -1445,14 +3807,19 @@
     },
     {
      "name": "top",
-     "usage": "top(s Stack[T])",
+     "usage": "top[T](s Stack[T])",
+     "type_params": [
+      "T"
+     ],
      "params": [
       {
        "name": "s",
-       "type": "Stack[T]"
+       "type": "Stack[T]",
+       "ref": false
       }
      ],
      "returns": "T?",
+     "extern": false,
      "summary": "The top of the stack without taking it, or nil.",
      "doc": [
       "The top of the stack without taking it, or nil.",
@@ -1462,14 +3829,19 @@
     },
     {
      "name": "stack_len",
-     "usage": "stack_len(s Stack[T])",
+     "usage": "stack_len[T](s Stack[T])",
+     "type_params": [
+      "T"
+     ],
      "params": [
       {
        "name": "s",
-       "type": "Stack[T]"
+       "type": "Stack[T]",
+       "ref": false
       }
      ],
      "returns": "i64",
+     "extern": false,
      "summary": "How many items the stack holds.",
      "doc": [
       "How many items the stack holds.",
@@ -1479,14 +3851,19 @@
     },
     {
      "name": "free_stack",
-     "usage": "free_stack(s Stack[T])",
+     "usage": "free_stack[T](s &Stack[T])",
+     "type_params": [
+      "T"
+     ],
      "params": [
       {
        "name": "s",
-       "type": "Stack[T]"
+       "type": "Stack[T]",
+       "ref": true
       }
      ],
-     "returns": "void",
+     "returns": null,
+     "extern": false,
      "summary": "Returns the stack's memory to the default allocator: it frees the list of items, so the stack is",
      "doc": [
       "Returns the stack's memory to the default allocator: it frees the list of items, so the stack is",
@@ -1497,18 +3874,24 @@
     },
     {
      "name": "push_back",
-     "usage": "push_back(q Queue[T], item T)",
+     "usage": "push_back[T](q &Queue[T], item T)",
+     "type_params": [
+      "T"
+     ],
      "params": [
       {
        "name": "q",
-       "type": "Queue[T]"
+       "type": "Queue[T]",
+       "ref": true
       },
       {
        "name": "item",
-       "type": "T"
+       "type": "T",
+       "ref": false
       }
      ],
-     "returns": "void",
+     "returns": null,
+     "extern": false,
      "summary": "Puts `item` at the back of the queue.",
      "doc": [
       "Puts `item` at the back of the queue.",
@@ -1518,14 +3901,19 @@
     },
     {
      "name": "pop_front",
-     "usage": "pop_front(q Queue[T])",
+     "usage": "pop_front[T](q &Queue[T])",
+     "type_params": [
+      "T"
+     ],
      "params": [
       {
        "name": "q",
-       "type": "Queue[T]"
+       "type": "Queue[T]",
+       "ref": true
       }
      ],
      "returns": "T?",
+     "extern": false,
      "summary": "Takes the front of the queue and returns it, or nil when the queue is empty.",
      "doc": [
       "Takes the front of the queue and returns it, or nil when the queue is empty.",
@@ -1535,14 +3923,19 @@
     },
     {
      "name": "queue_len",
-     "usage": "queue_len(q Queue[T])",
+     "usage": "queue_len[T](q Queue[T])",
+     "type_params": [
+      "T"
+     ],
      "params": [
       {
        "name": "q",
-       "type": "Queue[T]"
+       "type": "Queue[T]",
+       "ref": false
       }
      ],
      "returns": "i64",
+     "extern": false,
      "summary": "How many items the queue holds.",
      "doc": [
       "How many items the queue holds.",
@@ -1552,14 +3945,19 @@
     },
     {
      "name": "free_queue",
-     "usage": "free_queue(q Queue[T])",
+     "usage": "free_queue[T](q &Queue[T])",
+     "type_params": [
+      "T"
+     ],
      "params": [
       {
        "name": "q",
-       "type": "Queue[T]"
+       "type": "Queue[T]",
+       "ref": true
       }
      ],
-     "returns": "void",
+     "returns": null,
+     "extern": false,
      "summary": "Returns the queue's memory to the default allocator: it frees the list of items, so the queue is",
      "doc": [
       "Returns the queue's memory to the default allocator: it frees the list of items, so the queue is",
@@ -1570,18 +3968,24 @@
     },
     {
      "name": "set_add",
-     "usage": "set_add(s Set[T], item T)",
+     "usage": "set_add[T](s &Set[T], item T)",
+     "type_params": [
+      "T"
+     ],
      "params": [
       {
        "name": "s",
-       "type": "Set[T]"
+       "type": "Set[T]",
+       "ref": true
       },
       {
        "name": "item",
-       "type": "T"
+       "type": "T",
+       "ref": false
       }
      ],
-     "returns": "void",
+     "returns": null,
+     "extern": false,
      "summary": "Adds `item` to the set (what is already there is not repeated).",
      "doc": [
       "Adds `item` to the set (what is already there is not repeated).",
@@ -1591,18 +3995,24 @@
     },
     {
      "name": "set_has",
-     "usage": "set_has(s Set[T], item T)",
+     "usage": "set_has[T](s Set[T], item T)",
+     "type_params": [
+      "T"
+     ],
      "params": [
       {
        "name": "s",
-       "type": "Set[T]"
+       "type": "Set[T]",
+       "ref": false
       },
       {
        "name": "item",
-       "type": "T"
+       "type": "T",
+       "ref": false
       }
      ],
      "returns": "bool",
+     "extern": false,
      "summary": "Is `item` in the set?",
      "doc": [
       "Is `item` in the set?",
@@ -1612,18 +4022,24 @@
     },
     {
      "name": "set_remove",
-     "usage": "set_remove(s Set[T], item T)",
+     "usage": "set_remove[T](s &Set[T], item T)",
+     "type_params": [
+      "T"
+     ],
      "params": [
       {
        "name": "s",
-       "type": "Set[T]"
+       "type": "Set[T]",
+       "ref": true
       },
       {
        "name": "item",
-       "type": "T"
+       "type": "T",
+       "ref": false
       }
      ],
      "returns": "bool",
+     "extern": false,
      "summary": "Removes `item` if it is there; returns whether it was.",
      "doc": [
       "Removes `item` if it is there; returns whether it was.",
@@ -1633,14 +4049,19 @@
     },
     {
      "name": "set_len",
-     "usage": "set_len(s Set[T])",
+     "usage": "set_len[T](s Set[T])",
+     "type_params": [
+      "T"
+     ],
      "params": [
       {
        "name": "s",
-       "type": "Set[T]"
+       "type": "Set[T]",
+       "ref": false
       }
      ],
      "returns": "i64",
+     "extern": false,
      "summary": "How many items the set holds.",
      "doc": [
       "How many items the set holds.",
@@ -1650,14 +4071,19 @@
     },
     {
      "name": "free_set",
-     "usage": "free_set(s Set[T])",
+     "usage": "free_set[T](s &Set[T])",
+     "type_params": [
+      "T"
+     ],
      "params": [
       {
        "name": "s",
-       "type": "Set[T]"
+       "type": "Set[T]",
+       "ref": true
       }
      ],
-     "returns": "void",
+     "returns": null,
+     "extern": false,
      "summary": "Returns the set's memory to the default allocator: it frees its table, so the set is not used",
      "doc": [
       "Returns the set's memory to the default allocator: it frees its table, so the set is not used",
@@ -1670,50 +4096,70 @@
    "structs": [
     {
      "name": "Stack",
+     "type_params": [
+      "T"
+     ],
+     "fields": [
+      {
+       "name": "items",
+       "type": "list[T]",
+       "has_default": false,
+       "summary": "",
+       "doc": [],
+       "line": 24
+      }
+     ],
      "summary": "Stack: last in, first out. Its items are a list, and its last item is the top of the stack.",
      "doc": [
       "Stack: last in, first out. Its items are a list, and its last item is the top of the stack."
      ],
-     "line": 23,
+     "line": 23
+    },
+    {
+     "name": "Queue",
+     "type_params": [
+      "T"
+     ],
      "fields": [
       {
        "name": "items",
        "type": "list[T]",
-       "has_default": false
+       "has_default": false,
+       "summary": "",
+       "doc": [],
+       "line": 28
       }
-     ]
-    },
-    {
-     "name": "Queue",
+     ],
      "summary": "Queue: first in, first out. It is taken from the front with pop_front.",
      "doc": [
       "Queue: first in, first out. It is taken from the front with pop_front."
      ],
-     "line": 27,
-     "fields": [
-      {
-       "name": "items",
-       "type": "list[T]",
-       "has_default": false
-      }
-     ]
+     "line": 27
     },
     {
      "name": "Set",
-     "summary": "Set: membership without repetition, over map[T, bool], so T's hash and equality are the map's.",
-     "doc": [
-      "Set: membership without repetition, over map[T, bool], so T's hash and equality are the map's."
+     "type_params": [
+      "T"
      ],
-     "line": 31,
      "fields": [
       {
        "name": "table",
        "type": "map[T, bool]",
-       "has_default": false
+       "has_default": false,
+       "summary": "",
+       "doc": [],
+       "line": 32
       }
-     ]
+     ],
+     "summary": "Set: membership without repetition, over map[T, bool], so T's hash and equality are the map's.",
+     "doc": [
+      "Set: membership without repetition, over map[T, bool], so T's hash and equality are the map's."
+     ],
+     "line": 31
     }
    ],
+   "enums": [],
+   "errors": [],
    "constants": []
   },
   "fs": {
@@ -1722,17 +4168,21 @@
     {
      "name": "read_file",
      "usage": "read_file(path str, a allocator)",
+     "type_params": [],
      "params": [
       {
        "name": "path",
-       "type": "str"
+       "type": "str",
+       "ref": false
       },
       {
        "name": "a",
-       "type": "allocator"
+       "type": "allocator",
+       "ref": false
       }
      ],
      "returns": "(str, error?)",
+     "extern": false,
      "summary": "The whole content of the file as text. It fails with: NotFound, PermissionDenied, NotAFile (a",
      "doc": [
       "The whole content of the file as text. It fails with: NotFound, PermissionDenied, NotAFile (a",
@@ -1747,17 +4197,21 @@
     {
      "name": "write_file",
      "usage": "write_file(path str, content str)",
+     "type_params": [],
      "params": [
       {
        "name": "path",
-       "type": "str"
+       "type": "str",
+       "ref": false
       },
       {
        "name": "content",
-       "type": "str"
+       "type": "str",
+       "ref": false
       }
      ],
      "returns": "error?",
+     "extern": false,
      "summary": "Writes the text into the file: it creates it when it does not exist, and replaces all of its",
      "doc": [
       "Writes the text into the file: it creates it when it does not exist, and replaces all of its",
@@ -1770,17 +4224,21 @@
     {
      "name": "append_file",
      "usage": "append_file(path str, content str)",
+     "type_params": [],
      "params": [
       {
        "name": "path",
-       "type": "str"
+       "type": "str",
+       "ref": false
       },
       {
        "name": "content",
-       "type": "str"
+       "type": "str",
+       "ref": false
       }
      ],
      "returns": "error?",
+     "extern": false,
      "summary": "Appends the text to the end of the file, and creates it when it does not exist. Its errors are",
      "doc": [
       "Appends the text to the end of the file, and creates it when it does not exist. Its errors are",
@@ -1792,13 +4250,16 @@
     {
      "name": "file_exists",
      "usage": "file_exists(path str)",
+     "type_params": [],
      "params": [
       {
        "name": "path",
-       "type": "str"
+       "type": "str",
+       "ref": false
       }
      ],
      "returns": "bool",
+     "extern": false,
      "summary": "Is there a file at the path that opens for reading? false when there is nothing there, for a",
      "doc": [
       "Is there a file at the path that opens for reading? false when there is nothing there, for a",
@@ -1810,17 +4271,21 @@
     {
      "name": "read_lines",
      "usage": "read_lines(path str, a allocator)",
+     "type_params": [],
      "params": [
       {
        "name": "path",
-       "type": "str"
+       "type": "str",
+       "ref": false
       },
       {
        "name": "a",
-       "type": "allocator"
+       "type": "allocator",
+       "ref": false
       }
      ],
      "returns": "(list[str], error?)",
+     "extern": false,
      "summary": "The lines of the file: its content split at every \\n, without the ending itself. A last line with",
      "doc": [
       "The lines of the file: its content split at every \\n, without the ending itself. A last line with",
@@ -1835,17 +4300,21 @@
     {
      "name": "list_dir",
      "usage": "list_dir(path str, a allocator)",
+     "type_params": [],
      "params": [
       {
        "name": "path",
-       "type": "str"
+       "type": "str",
+       "ref": false
       },
       {
        "name": "a",
-       "type": "allocator"
+       "type": "allocator",
+       "ref": false
       }
      ],
      "returns": "(list[str], error?)",
+     "extern": false,
      "summary": "The names of what is in the directory (files and directories) sorted by code point, without \".\"",
      "doc": [
       "The names of what is in the directory (files and directories) sorted by code point, without \".\"",
@@ -1858,13 +4327,16 @@
     {
      "name": "create_dir",
      "usage": "create_dir(path str)",
+     "type_params": [],
      "params": [
       {
        "name": "path",
-       "type": "str"
+       "type": "str",
+       "ref": false
       }
      ],
      "returns": "error?",
+     "extern": false,
      "summary": "Creates a directory (it does not create the ones above it). It fails with: AlreadyExists,",
      "doc": [
       "Creates a directory (it does not create the ones above it). It fails with: AlreadyExists,",
@@ -1876,13 +4348,16 @@
     {
      "name": "remove_file",
      "usage": "remove_file(path str)",
+     "type_params": [],
      "params": [
       {
        "name": "path",
-       "type": "str"
+       "type": "str",
+       "ref": false
       }
      ],
      "returns": "error?",
+     "extern": false,
      "summary": "Removes a file (not a directory). It fails with: NotFound, PermissionDenied, NotAFile (a",
      "doc": [
       "Removes a file (not a directory). It fails with: NotFound, PermissionDenied, NotAFile (a",
@@ -1894,13 +4369,16 @@
     {
      "name": "open_read",
      "usage": "open_read(path str)",
+     "type_params": [],
      "params": [
       {
        "name": "path",
-       "type": "str"
+       "type": "str",
+       "ref": false
       }
      ],
      "returns": "(Reader, error?)",
+     "extern": false,
      "summary": "Opens the file for reading line by line or as bytes. It fails with: NotFound, PermissionDenied,",
      "doc": [
       "Opens the file for reading line by line or as bytes. It fails with: NotFound, PermissionDenied,",
@@ -1912,13 +4390,16 @@
     {
      "name": "open_write",
      "usage": "open_write(path str)",
+     "type_params": [],
      "params": [
       {
        "name": "path",
-       "type": "str"
+       "type": "str",
+       "ref": false
       }
      ],
      "returns": "(Writer, error?)",
+     "extern": false,
      "summary": "Opens the file for writing: it creates it, or empties it when it exists. It fails with: NotFound",
      "doc": [
       "Opens the file for writing: it creates it, or empties it when it exists. It fails with: NotFound",
@@ -1930,13 +4411,16 @@
     {
      "name": "open_append",
      "usage": "open_append(path str)",
+     "type_params": [],
      "params": [
       {
        "name": "path",
-       "type": "str"
+       "type": "str",
+       "ref": false
       }
      ],
      "returns": "(Writer, error?)",
+     "extern": false,
      "summary": "Opens the file to append to its end, and creates it when it does not exist. Its errors are those",
      "doc": [
       "Opens the file to append to its end, and creates it when it does not exist. Its errors are those",
@@ -1948,8 +4432,10 @@
     {
      "name": "stdin",
      "usage": "stdin()",
+     "type_params": [],
      "params": [],
      "returns": "Reader",
+     "extern": false,
      "summary": "The standard input as a reader. close does not close it, and the output shares print's own",
      "doc": [
       "The standard input as a reader. close does not close it, and the output shares print's own",
@@ -1961,8 +4447,10 @@
     {
      "name": "stdout",
      "usage": "stdout()",
+     "type_params": [],
      "params": [],
      "returns": "Writer",
+     "extern": false,
      "summary": "The standard output as a writer (print's own buffer).",
      "doc": [
       "The standard output as a writer (print's own buffer).",
@@ -1973,8 +4461,10 @@
     {
      "name": "stderr",
      "usage": "stderr()",
+     "type_params": [],
      "params": [],
      "returns": "Writer",
+     "extern": false,
      "summary": "The standard error stream as a writer.",
      "doc": [
       "The standard error stream as a writer.",
@@ -1985,17 +4475,21 @@
     {
      "name": "next_line",
      "usage": "next_line(r Reader, a allocator)",
+     "type_params": [],
      "params": [
       {
        "name": "r",
-       "type": "Reader"
+       "type": "Reader",
+       "ref": false
       },
       {
        "name": "a",
-       "type": "allocator"
+       "type": "allocator",
+       "ref": false
       }
      ],
      "returns": "(str?, error?)",
+     "extern": false,
      "summary": "The next line without its \\n or \\r\\n, or nil at the end of the file; and a last line with no line",
      "doc": [
       "The next line without its \\n or \\r\\n, or nil at the end of the file; and a last line with no line",
@@ -2008,13 +4502,16 @@
     {
      "name": "close",
      "usage": "close(r Reader)",
+     "type_params": [],
      "params": [
       {
        "name": "r",
-       "type": "Reader"
+       "type": "Reader",
+       "ref": false
       }
      ],
-     "returns": "void",
+     "returns": null,
+     "extern": false,
      "summary": "Closes the file. For a reader it does not fail; for a writer it flushes what is left in its",
      "doc": [
       "Closes the file. For a reader it does not fail; for a writer it flushes what is left in its",
@@ -2028,17 +4525,21 @@
     {
      "name": "write",
      "usage": "write(w Writer, text str)",
+     "type_params": [],
      "params": [
       {
        "name": "w",
-       "type": "Writer"
+       "type": "Writer",
+       "ref": false
       },
       {
        "name": "text",
-       "type": "str"
+       "type": "str",
+       "ref": false
       }
      ],
      "returns": "error?",
+     "extern": false,
      "summary": "Writes the values into the file joined as concat joins them (strings, numbers, characters,",
      "doc": [
       "Writes the values into the file joined as concat joins them (strings, numbers, characters,",
@@ -2052,17 +4553,21 @@
     {
      "name": "write_line",
      "usage": "write_line(w Writer, text str)",
+     "type_params": [],
      "params": [
       {
        "name": "w",
-       "type": "Writer"
+       "type": "Writer",
+       "ref": false
       },
       {
        "name": "text",
-       "type": "str"
+       "type": "str",
+       "ref": false
       }
      ],
      "returns": "error?",
+     "extern": false,
      "summary": "write and then \\n at the end of the values.",
      "doc": [
       "write and then \\n at the end of the values.",
@@ -2073,13 +4578,16 @@
     {
      "name": "flush",
      "usage": "flush(w Writer)",
+     "type_params": [],
      "params": [
       {
        "name": "w",
-       "type": "Writer"
+       "type": "Writer",
+       "ref": false
       }
      ],
      "returns": "error?",
+     "extern": false,
      "summary": "Flushes the writer's buffer to the file now (so what was written is not lost if the program is",
      "doc": [
       "Flushes the writer's buffer to the file now (so what was written is not lost if the program is",
@@ -2091,17 +4599,21 @@
     {
      "name": "read_bytes",
      "usage": "read_bytes(r Reader, bytes slice[byte])",
+     "type_params": [],
      "params": [
       {
        "name": "r",
-       "type": "Reader"
+       "type": "Reader",
+       "ref": false
       },
       {
        "name": "bytes",
-       "type": "slice[byte]"
+       "type": "slice[byte]",
+       "ref": false
       }
      ],
      "returns": "(i64, error?)",
+     "extern": false,
      "summary": "Fills the slice from the file up to its length, and returns how much was read; 0 at the end of",
      "doc": [
       "Fills the slice from the file up to its length, and returns how much was read; 0 at the end of",
@@ -2113,17 +4625,21 @@
     {
      "name": "write_bytes",
      "usage": "write_bytes(w Writer, bytes slice[byte])",
+     "type_params": [],
      "params": [
       {
        "name": "w",
-       "type": "Writer"
+       "type": "Writer",
+       "ref": false
       },
       {
        "name": "bytes",
-       "type": "slice[byte]"
+       "type": "slice[byte]",
+       "ref": false
       }
      ],
      "returns": "error?",
+     "extern": false,
      "summary": "Writes the whole slice (and a part of it with chunk). It fails with: PermissionDenied,",
      "doc": [
       "Writes the whole slice (and a part of it with chunk). It fails with: PermissionDenied,",
@@ -2135,17 +4651,21 @@
     {
      "name": "seek",
      "usage": "seek(r Reader, offset i64)",
+     "type_params": [],
      "params": [
       {
        "name": "r",
-       "type": "Reader"
+       "type": "Reader",
+       "ref": false
       },
       {
        "name": "offset",
-       "type": "i64"
+       "type": "i64",
+       "ref": false
       }
      ],
      "returns": "error?",
+     "extern": false,
      "summary": "Moves the reading position to the byte numbered `offset` from the start of the file, and",
      "doc": [
       "Moves the reading position to the byte numbered `offset` from the start of the file, and",
@@ -2157,13 +4677,16 @@
     {
      "name": "position",
      "usage": "position(r Reader)",
+     "type_params": [],
      "params": [
       {
        "name": "r",
-       "type": "Reader"
+       "type": "Reader",
+       "ref": false
       }
      ],
      "returns": "(i64, error?)",
+     "extern": false,
      "summary": "The reading position now, in bytes from the start of the file.",
      "doc": [
       "The reading position now, in bytes from the start of the file.",
@@ -2174,17 +4697,21 @@
     {
      "name": "read_file_bytes",
      "usage": "read_file_bytes(path str, a allocator)",
+     "type_params": [],
      "params": [
       {
        "name": "path",
-       "type": "str"
+       "type": "str",
+       "ref": false
       },
       {
        "name": "a",
-       "type": "allocator"
+       "type": "allocator",
+       "ref": false
       }
      ],
      "returns": "(slice[byte], error?)",
+     "extern": false,
      "summary": "The whole file as bytes, with no UTF-8 check (for images and binary files). It fails as read_file",
      "doc": [
       "The whole file as bytes, with no UTF-8 check (for images and binary files). It fails as read_file",
@@ -2197,17 +4724,21 @@
     {
      "name": "write_file_bytes",
      "usage": "write_file_bytes(path str, bytes slice[byte])",
+     "type_params": [],
      "params": [
       {
        "name": "path",
-       "type": "str"
+       "type": "str",
+       "ref": false
       },
       {
        "name": "bytes",
-       "type": "slice[byte]"
+       "type": "slice[byte]",
+       "ref": false
       }
      ],
      "returns": "error?",
+     "extern": false,
      "summary": "Writes the slice into the file: it creates it or replaces its content. Its errors are those of",
      "doc": [
       "Writes the slice into the file: it creates it or replaces its content. Its errors are those of",
@@ -2220,39 +4751,49 @@
    "structs": [
     {
      "name": "Reader",
+     "type_params": [],
+     "fields": [
+      {
+       "name": "_box",
+       "type": "pointer[_file_box]",
+       "has_default": false,
+       "summary": "",
+       "doc": [],
+       "line": 190
+      }
+     ],
      "summary": "A file open for reading (from open_read or stdin()). It is closed with close(r), and better with",
      "doc": [
       "A file open for reading (from open_read or stdin()). It is closed with close(r), and better with",
       "closure fs.close(r) right after opening it.",
       "usage: r, err = fs.open_read(\"data.txt\")"
      ],
-     "line": 189,
+     "line": 189
+    },
+    {
+     "name": "Writer",
+     "type_params": [],
      "fields": [
       {
        "name": "_box",
        "type": "pointer[_file_box]",
-       "has_default": false
+       "has_default": false,
+       "summary": "",
+       "doc": [],
+       "line": 196
       }
-     ]
-    },
-    {
-     "name": "Writer",
+     ],
      "summary": "A file open for writing (from open_write or open_append or stdout() or stderr()). close(w)",
      "doc": [
       "A file open for writing (from open_write or open_append or stdout() or stderr()). close(w)",
       "flushes what is left and may fail.",
       "usage: w, err = fs.open_write(\"out.txt\")"
      ],
-     "line": 195,
-     "fields": [
-      {
-       "name": "_box",
-       "type": "pointer[_file_box]",
-       "has_default": false
-      }
-     ]
+     "line": 195
     }
    ],
+   "enums": [],
+   "errors": [],
    "constants": []
   },
   "math": {
@@ -2261,13 +4802,16 @@
     {
      "name": "sqrt",
      "usage": "sqrt(x f64)",
+     "type_params": [],
      "params": [
       {
        "name": "x",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       }
      ],
      "returns": "f64",
+     "extern": false,
      "summary": "The square root. A negative number: runtime error.",
      "doc": [
       "The square root. A negative number: runtime error.",
@@ -2279,17 +4823,21 @@
     {
      "name": "pow",
      "usage": "pow(base f64, exponent f64)",
+     "type_params": [],
      "params": [
       {
        "name": "base",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       },
       {
        "name": "exponent",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       }
      ],
      "returns": "f64",
+     "extern": false,
      "summary": "The base raised to the power.",
      "doc": [
       "The base raised to the power.",
@@ -2301,13 +4849,16 @@
     {
      "name": "abs",
      "usage": "abs(x f64)",
+     "type_params": [],
      "params": [
       {
        "name": "x",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       }
      ],
      "returns": "f64",
+     "extern": false,
      "summary": "The absolute value of a fraction.",
      "doc": [
       "The absolute value of a fraction.",
@@ -2318,13 +4869,16 @@
     {
      "name": "abs_int",
      "usage": "abs_int(n i64)",
+     "type_params": [],
      "params": [
       {
        "name": "n",
-       "type": "i64"
+       "type": "i64",
+       "ref": false
       }
      ],
      "returns": "i64",
+     "extern": false,
      "summary": "The absolute value of an integer. The smallest integer: runtime error (it has no positive twin).",
      "doc": [
       "The absolute value of an integer. The smallest integer: runtime error (it has no positive twin).",
@@ -2335,13 +4889,16 @@
     {
      "name": "floor",
      "usage": "floor(x f64)",
+     "type_params": [],
      "params": [
       {
        "name": "x",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       }
      ],
      "returns": "i64",
+     "extern": false,
      "summary": "The largest integer that does not exceed x. Outside the integer range: runtime error.",
      "doc": [
       "The largest integer that does not exceed x. Outside the integer range: runtime error.",
@@ -2353,13 +4910,16 @@
     {
      "name": "ceil",
      "usage": "ceil(x f64)",
+     "type_params": [],
      "params": [
       {
        "name": "x",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       }
      ],
      "returns": "i64",
+     "extern": false,
      "summary": "The smallest integer not less than x. Outside the integer range: runtime error.",
      "doc": [
       "The smallest integer not less than x. Outside the integer range: runtime error.",
@@ -2371,13 +4931,16 @@
     {
      "name": "round",
      "usage": "round(x f64)",
+     "type_params": [],
      "params": [
       {
        "name": "x",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       }
      ],
      "returns": "i64",
+     "extern": false,
      "summary": "The nearest integer; a half goes away from zero. Outside the integer range: runtime error.",
      "doc": [
       "The nearest integer; a half goes away from zero. Outside the integer range: runtime error.",
@@ -2390,13 +4953,16 @@
     {
      "name": "trunc",
      "usage": "trunc(x f64)",
+     "type_params": [],
      "params": [
       {
        "name": "x",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       }
      ],
      "returns": "i64",
+     "extern": false,
      "summary": "The integer part of the fraction, dropping what is after the point (towards zero): it was",
      "doc": [
       "The integer part of the fraction, dropping what is after the point (towards zero): it was",
@@ -2409,17 +4975,21 @@
     {
      "name": "round_to",
      "usage": "round_to(x f64, places i64)",
+     "type_params": [],
      "params": [
       {
        "name": "x",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       },
       {
        "name": "places",
-       "type": "i64"
+       "type": "i64",
+       "ref": false
       }
      ],
      "returns": "f64",
+     "extern": false,
      "summary": "Rounds to a number of decimal places (0 to 15). Anything else: runtime error.",
      "doc": [
       "Rounds to a number of decimal places (0 to 15). Anything else: runtime error.",
@@ -2431,17 +5001,21 @@
     {
      "name": "min",
      "usage": "min(a f64, b f64)",
+     "type_params": [],
      "params": [
       {
        "name": "a",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       },
       {
        "name": "b",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       }
      ],
      "returns": "f64",
+     "extern": false,
      "summary": "The smaller of two fractions.",
      "doc": [
       "The smaller of two fractions.",
@@ -2452,17 +5026,21 @@
     {
      "name": "max",
      "usage": "max(a f64, b f64)",
+     "type_params": [],
      "params": [
       {
        "name": "a",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       },
       {
        "name": "b",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       }
      ],
      "returns": "f64",
+     "extern": false,
      "summary": "The larger of two fractions.",
      "doc": [
       "The larger of two fractions.",
@@ -2473,17 +5051,21 @@
     {
      "name": "min_int",
      "usage": "min_int(a i64, b i64)",
+     "type_params": [],
      "params": [
       {
        "name": "a",
-       "type": "i64"
+       "type": "i64",
+       "ref": false
       },
       {
        "name": "b",
-       "type": "i64"
+       "type": "i64",
+       "ref": false
       }
      ],
      "returns": "i64",
+     "extern": false,
      "summary": "The smaller of two integers.",
      "doc": [
       "The smaller of two integers.",
@@ -2494,17 +5076,21 @@
     {
      "name": "max_int",
      "usage": "max_int(a i64, b i64)",
+     "type_params": [],
      "params": [
       {
        "name": "a",
-       "type": "i64"
+       "type": "i64",
+       "ref": false
       },
       {
        "name": "b",
-       "type": "i64"
+       "type": "i64",
+       "ref": false
       }
      ],
      "returns": "i64",
+     "extern": false,
      "summary": "The larger of two integers.",
      "doc": [
       "The larger of two integers.",
@@ -2515,13 +5101,16 @@
     {
      "name": "sin",
      "usage": "sin(angle f64)",
+     "type_params": [],
      "params": [
       {
        "name": "angle",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       }
      ],
      "returns": "f64",
+     "extern": false,
      "summary": "The sine of the angle (in radians).",
      "doc": [
       "The sine of the angle (in radians).",
@@ -2532,13 +5121,16 @@
     {
      "name": "cos",
      "usage": "cos(angle f64)",
+     "type_params": [],
      "params": [
       {
        "name": "angle",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       }
      ],
      "returns": "f64",
+     "extern": false,
      "summary": "The cosine of the angle (in radians).",
      "doc": [
       "The cosine of the angle (in radians).",
@@ -2549,13 +5141,16 @@
     {
      "name": "tan",
      "usage": "tan(angle f64)",
+     "type_params": [],
      "params": [
       {
        "name": "angle",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       }
      ],
      "returns": "f64",
+     "extern": false,
      "summary": "The tangent of the angle (in radians).",
      "doc": [
       "The tangent of the angle (in radians).",
@@ -2566,13 +5161,16 @@
     {
      "name": "asin",
      "usage": "asin(x f64)",
+     "type_params": [],
      "params": [
       {
        "name": "x",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       }
      ],
      "returns": "f64",
+     "extern": false,
      "summary": "The angle whose sine is x (in radians). x outside [-1, 1]: runtime error.",
      "doc": [
       "The angle whose sine is x (in radians). x outside [-1, 1]: runtime error.",
@@ -2583,13 +5181,16 @@
     {
      "name": "acos",
      "usage": "acos(x f64)",
+     "type_params": [],
      "params": [
       {
        "name": "x",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       }
      ],
      "returns": "f64",
+     "extern": false,
      "summary": "The angle whose cosine is x (in radians). x outside [-1, 1]: runtime error.",
      "doc": [
       "The angle whose cosine is x (in radians). x outside [-1, 1]: runtime error.",
@@ -2600,13 +5201,16 @@
     {
      "name": "atan",
      "usage": "atan(x f64)",
+     "type_params": [],
      "params": [
       {
        "name": "x",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       }
      ],
      "returns": "f64",
+     "extern": false,
      "summary": "The angle whose tangent is x (in radians).",
      "doc": [
       "The angle whose tangent is x (in radians).",
@@ -2617,17 +5221,21 @@
     {
      "name": "atan2",
      "usage": "atan2(y f64, x f64)",
+     "type_params": [],
      "params": [
       {
        "name": "y",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       },
       {
        "name": "x",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       }
      ],
      "returns": "f64",
+     "extern": false,
      "summary": "The angle of the point (x, y) from the horizontal axis (in radians, between -pi and pi). The",
      "doc": [
       "The angle of the point (x, y) from the horizontal axis (in radians, between -pi and pi). The",
@@ -2639,13 +5247,16 @@
     {
      "name": "to_radians",
      "usage": "to_radians(degrees f64)",
+     "type_params": [],
      "params": [
       {
        "name": "degrees",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       }
      ],
      "returns": "f64",
+     "extern": false,
      "summary": "Turns degrees into radians.",
      "doc": [
       "Turns degrees into radians.",
@@ -2656,13 +5267,16 @@
     {
      "name": "to_degrees",
      "usage": "to_degrees(radians f64)",
+     "type_params": [],
      "params": [
       {
        "name": "radians",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       }
      ],
      "returns": "f64",
+     "extern": false,
      "summary": "Turns radians into degrees.",
      "doc": [
       "Turns radians into degrees.",
@@ -2673,13 +5287,16 @@
     {
      "name": "log",
      "usage": "log(x f64)",
+     "type_params": [],
      "params": [
       {
        "name": "x",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       }
      ],
      "returns": "f64",
+     "extern": false,
      "summary": "The natural logarithm. A non-positive number: runtime error.",
      "doc": [
       "The natural logarithm. A non-positive number: runtime error.",
@@ -2690,13 +5307,16 @@
     {
      "name": "log10",
      "usage": "log10(x f64)",
+     "type_params": [],
      "params": [
       {
        "name": "x",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       }
      ],
      "returns": "f64",
+     "extern": false,
      "summary": "The logarithm to base 10. A non-positive number: runtime error.",
      "doc": [
       "The logarithm to base 10. A non-positive number: runtime error.",
@@ -2707,13 +5327,16 @@
     {
      "name": "log2",
      "usage": "log2(x f64)",
+     "type_params": [],
      "params": [
       {
        "name": "x",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       }
      ],
      "returns": "f64",
+     "extern": false,
      "summary": "The logarithm to base 2. A non-positive number: runtime error.",
      "doc": [
       "The logarithm to base 2. A non-positive number: runtime error.",
@@ -2724,13 +5347,16 @@
     {
      "name": "exp",
      "usage": "exp(x f64)",
+     "type_params": [],
      "params": [
       {
        "name": "x",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       }
      ],
      "returns": "f64",
+     "extern": false,
      "summary": "Euler's number raised to x.",
      "doc": [
       "Euler's number raised to x.",
@@ -2741,17 +5367,21 @@
     {
      "name": "gcd",
      "usage": "gcd(a i64, b i64)",
+     "type_params": [],
      "params": [
       {
        "name": "a",
-       "type": "i64"
+       "type": "i64",
+       "ref": false
       },
       {
        "name": "b",
-       "type": "i64"
+       "type": "i64",
+       "ref": false
       }
      ],
      "returns": "i64",
+     "extern": false,
      "summary": "The greatest common divisor of two integers (the sign is dropped; zero with n gives n).",
      "doc": [
       "The greatest common divisor of two integers (the sign is dropped; zero with n gives n).",
@@ -2763,17 +5393,21 @@
     {
      "name": "lcm",
      "usage": "lcm(a i64, b i64)",
+     "type_params": [],
      "params": [
       {
        "name": "a",
-       "type": "i64"
+       "type": "i64",
+       "ref": false
       },
       {
        "name": "b",
-       "type": "i64"
+       "type": "i64",
+       "ref": false
       }
      ],
      "returns": "i64",
+     "extern": false,
      "summary": "The least common multiple of two integers (zero if either is zero).",
      "doc": [
       "The least common multiple of two integers (zero if either is zero).",
@@ -2784,13 +5418,16 @@
     {
      "name": "is_nan",
      "usage": "is_nan(x f64)",
+     "type_params": [],
      "params": [
       {
        "name": "x",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       }
      ],
      "returns": "bool",
+     "extern": false,
      "summary": "Is the value \"not a number\" (the result of an undefined operation such as 0.0 / 0.0)?",
      "doc": [
       "Is the value \"not a number\" (the result of an undefined operation such as 0.0 / 0.0)?",
@@ -2801,13 +5438,16 @@
     {
      "name": "is_inf",
      "usage": "is_inf(x f64)",
+     "type_params": [],
      "params": [
       {
        "name": "x",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       }
      ],
      "returns": "bool",
+     "extern": false,
      "summary": "Is the value infinite (positive or negative)?",
      "doc": [
       "Is the value infinite (positive or negative)?",
@@ -2819,21 +5459,26 @@
     {
      "name": "format_float",
      "usage": "format_float(x f64, places i64, a allocator)",
+     "type_params": [],
      "params": [
       {
        "name": "x",
-       "type": "f64"
+       "type": "f64",
+       "ref": false
       },
       {
        "name": "places",
-       "type": "i64"
+       "type": "i64",
+       "ref": false
       },
       {
        "name": "a",
-       "type": "allocator"
+       "type": "allocator",
+       "ref": false
       }
      ],
      "returns": "str",
+     "extern": false,
      "summary": "The fraction as text with a fixed number of places after the point (0 to 100), rounded to the",
      "doc": [
       "The fraction as text with a fixed number of places after the point (0 to 100), rounded to the",
@@ -2853,25 +5498,31 @@
     {
      "name": "format_int",
      "usage": "format_int(n i64, width i64, zeros bool, a allocator)",
+     "type_params": [],
      "params": [
       {
        "name": "n",
-       "type": "i64"
+       "type": "i64",
+       "ref": false
       },
       {
        "name": "width",
-       "type": "i64"
+       "type": "i64",
+       "ref": false
       },
       {
        "name": "zeros",
-       "type": "bool"
+       "type": "bool",
+       "ref": false
       },
       {
        "name": "a",
-       "type": "allocator"
+       "type": "allocator",
+       "ref": false
       }
      ],
      "returns": "str",
+     "extern": false,
      "summary": "The integer as text in a width of at least `width` characters (0 to 100): padded on the left with",
      "doc": [
       "The integer as text in a width of at least `width` characters (0 to 100): padded on the left with",
@@ -2886,6 +5537,8 @@
     }
    ],
    "structs": [],
+   "enums": [],
+   "errors": [],
    "constants": [
     {
      "name": "pi",
@@ -2915,13 +5568,16 @@
     {
      "name": "args",
      "usage": "args(a allocator)",
+     "type_params": [],
      "params": [
       {
        "name": "a",
-       "type": "allocator"
+       "type": "allocator",
+       "ref": false
       }
      ],
      "returns": "list[str]",
+     "extern": false,
      "summary": "The command-line arguments given to the program, without the program's name. An empty list when",
      "doc": [
       "The command-line arguments given to the program, without the program's name. An empty list when",
@@ -2937,13 +5593,16 @@
     {
      "name": "env",
      "usage": "env(name str)",
+     "type_params": [],
      "params": [
       {
        "name": "name",
-       "type": "str"
+       "type": "str",
+       "ref": false
       }
      ],
      "returns": "str?",
+     "extern": false,
      "summary": "The value of an environment variable, or nil when it is not defined. A variable defined with an",
      "doc": [
       "The value of an environment variable, or nil when it is not defined. A variable defined with an",
@@ -2956,13 +5615,16 @@
     {
      "name": "exit",
      "usage": "exit(code i64)",
+     "type_params": [],
      "params": [
       {
        "name": "code",
-       "type": "i64"
+       "type": "i64",
+       "ref": false
       }
      ],
-     "returns": "void",
+     "returns": null,
+     "extern": false,
      "summary": "Ends the program at once with the given exit code (0 is success). The code is between 0 and 255;",
      "doc": [
       "Ends the program at once with the given exit code (0 is success). The code is between 0 and 255;",
@@ -2975,8 +5637,10 @@
     {
      "name": "time",
      "usage": "time()",
+     "type_params": [],
      "params": [],
      "returns": "f64",
+     "extern": false,
      "summary": "The time now: the seconds since the start of 1970 (UTC) with their fraction. A wall clock: it may",
      "doc": [
       "The time now: the seconds since the start of 1970 (UTC) with their fraction. A wall clock: it may",
@@ -2988,8 +5652,10 @@
     {
      "name": "monotonic",
      "usage": "monotonic()",
+     "type_params": [],
      "params": [],
      "returns": "f64",
+     "extern": false,
      "summary": "A steady clock in seconds for measuring durations: it never goes backwards and is not affected by",
      "doc": [
       "A steady clock in seconds for measuring durations: it never goes backwards and is not affected by",
@@ -3002,8 +5668,10 @@
     {
      "name": "now",
      "usage": "now()",
+     "type_params": [],
      "params": [],
      "returns": "DateTime",
+     "extern": false,
      "summary": "The date now in the machine's local time (the zone from the TZ environment variable, otherwise",
      "doc": [
       "The date now in the machine's local time (the zone from the TZ environment variable, otherwise",
@@ -3015,17 +5683,21 @@
     {
      "name": "format_date",
      "usage": "format_date(d DateTime, a allocator)",
+     "type_params": [],
      "params": [
       {
        "name": "d",
-       "type": "DateTime"
+       "type": "DateTime",
+       "ref": false
       },
       {
        "name": "a",
-       "type": "allocator"
+       "type": "allocator",
+       "ref": false
       }
      ],
      "returns": "str",
+     "extern": false,
      "summary": "The date as text in local ISO 8601 with no time zone: year-month-day then T and",
      "doc": [
       "The date as text in local ISO 8601 with no time zone: year-month-day then T and",
@@ -3038,13 +5710,16 @@
     {
      "name": "sleep",
      "usage": "sleep(milliseconds i64)",
+     "type_params": [],
      "params": [
       {
        "name": "milliseconds",
-       "type": "i64"
+       "type": "i64",
+       "ref": false
       }
      ],
-     "returns": "void",
+     "returns": null,
+     "extern": false,
      "summary": "Waits for a duration in milliseconds and then the program carries on (since 0.8.0). 0 does not",
      "doc": [
       "Waits for a duration in milliseconds and then the program carries on (since 0.8.0). 0 does not",
@@ -3057,8 +5732,10 @@
     {
      "name": "last_error",
      "usage": "last_error()",
+     "type_params": [],
      "params": [],
      "returns": "error",
+     "extern": false,
      "summary": "The standard error matching the last error from a C function (errno), with the system's number",
      "doc": [
       "The standard error matching the last error from a C function (errno), with the system's number",
@@ -3074,46 +5751,67 @@
    "structs": [
     {
      "name": "DateTime",
+     "type_params": [],
+     "fields": [
+      {
+       "name": "year",
+       "type": "i64",
+       "has_default": false,
+       "summary": "",
+       "doc": [],
+       "line": 40
+      },
+      {
+       "name": "month",
+       "type": "i64",
+       "has_default": false,
+       "summary": "",
+       "doc": [],
+       "line": 41
+      },
+      {
+       "name": "day",
+       "type": "i64",
+       "has_default": false,
+       "summary": "",
+       "doc": [],
+       "line": 42
+      },
+      {
+       "name": "hour",
+       "type": "i64",
+       "has_default": false,
+       "summary": "",
+       "doc": [],
+       "line": 43
+      },
+      {
+       "name": "minute",
+       "type": "i64",
+       "has_default": false,
+       "summary": "",
+       "doc": [],
+       "line": 44
+      },
+      {
+       "name": "second",
+       "type": "i64",
+       "has_default": false,
+       "summary": "",
+       "doc": [],
+       "line": 45
+      }
+     ],
      "summary": "The local date and time in parts: the year (2026), the month (1 to 12), the day (1 to 31), the",
      "doc": [
       "The local date and time in parts: the year (2026), the month (1 to 12), the day (1 to 31), the",
       "hour (0 to 23), the minute (0 to 59), and the second (0 to 60, sixty for a leap second)."
      ],
-     "line": 39,
-     "fields": [
-      {
-       "name": "year",
-       "type": "i64",
-       "has_default": false
-      },
-      {
-       "name": "month",
-       "type": "i64",
-       "has_default": false
-      },
-      {
-       "name": "day",
-       "type": "i64",
-       "has_default": false
-      },
-      {
-       "name": "hour",
-       "type": "i64",
-       "has_default": false
-      },
-      {
-       "name": "minute",
-       "type": "i64",
-       "has_default": false
-      },
-      {
-       "name": "second",
-       "type": "i64",
-       "has_default": false
-      }
-     ]
+     "line": 39
     }
    ],
+   "enums": [],
+   "errors": [],
    "constants": []
   },
   "path": {
@@ -3122,21 +5820,26 @@
     {
      "name": "join",
      "usage": "join(first str, second str, a allocator)",
+     "type_params": [],
      "params": [
       {
        "name": "first",
-       "type": "str"
+       "type": "str",
+       "ref": false
       },
       {
        "name": "second",
-       "type": "str"
+       "type": "str",
+       "ref": false
       },
       {
        "name": "a",
-       "type": "allocator"
+       "type": "allocator",
+       "ref": false
       }
      ],
      "returns": "str",
+     "extern": false,
      "summary": "The two paths joined by one separator: a \"/\" between them unless the first already ends in one.",
      "doc": [
       "The two paths joined by one separator: a \"/\" between them unless the first already ends in one.",
@@ -3151,13 +5854,16 @@
     {
      "name": "file_name",
      "usage": "file_name(p str)",
+     "type_params": [],
      "params": [
       {
        "name": "p",
-       "type": "str"
+       "type": "str",
+       "ref": false
       }
      ],
      "returns": "str?",
+     "extern": false,
      "summary": "The last part of the path, after the last \"/\": the whole path when it holds no separator, and nil",
      "doc": [
       "The last part of the path, after the last \"/\": the whole path when it holds no separator, and nil",
@@ -3171,13 +5877,16 @@
     {
      "name": "dir_name",
      "usage": "dir_name(p str)",
+     "type_params": [],
      "params": [
       {
        "name": "p",
-       "type": "str"
+       "type": "str",
+       "ref": false
       }
      ],
      "returns": "str?",
+     "extern": false,
      "summary": "The directory: what comes before the last \"/\", nil when the path holds no separator (since",
      "doc": [
       "The directory: what comes before the last \"/\", nil when the path holds no separator (since",
@@ -3191,13 +5900,16 @@
     {
      "name": "extension",
      "usage": "extension(p str)",
+     "type_params": [],
      "params": [
       {
        "name": "p",
-       "type": "str"
+       "type": "str",
+       "ref": false
       }
      ],
      "returns": "str?",
+     "extern": false,
      "summary": "The file name's extension with its dot: from the last \".\" in the last part; nil when that part",
      "doc": [
       "The file name's extension with its dot: from the last \".\" in the last part; nil when that part",
@@ -3211,6 +5923,8 @@
     }
    ],
    "structs": [],
+   "enums": [],
+   "errors": [],
    "constants": []
   },
   "random": {
@@ -3219,13 +5933,16 @@
     {
      "name": "seed",
      "usage": "seed(n i64)",
+     "type_params": [],
      "params": [
       {
        "name": "n",
-       "type": "i64"
+       "type": "i64",
+       "ref": false
       }
      ],
-     "returns": "void",
+     "returns": null,
+     "extern": false,
      "summary": "Fixes the generator's seed: what is drawn after it is one known sequence for that seed. Call it",
      "doc": [
       "Fixes the generator's seed: what is drawn after it is one known sequence for that seed. Call it",
@@ -3237,17 +5954,21 @@
     {
      "name": "randint",
      "usage": "randint(from_ i64, to i64)",
+     "type_params": [],
      "params": [
       {
        "name": "from_",
-       "type": "i64"
+       "type": "i64",
+       "ref": false
       },
       {
        "name": "to",
-       "type": "i64"
+       "type": "i64",
+       "ref": false
       }
      ],
      "returns": "i64",
+     "extern": false,
      "summary": "A random integer between `from_` and `to`, **both included**, each value equally likely.",
      "doc": [
       "A random integer between `from_` and `to`, **both included**, each value equally likely.",
@@ -3261,8 +5982,10 @@
     {
      "name": "float",
      "usage": "float()",
+     "type_params": [],
      "params": [],
      "returns": "f64",
+     "extern": false,
      "summary": "A random fraction greater than or equal to 0 and less than 1, with the full precision of the",
      "doc": [
       "A random fraction greater than or equal to 0 and less than 1, with the full precision of the",
@@ -3273,6 +5996,8 @@
     }
    ],
    "structs": [],
+   "enums": [],
+   "errors": [],
    "constants": []
   }
  }

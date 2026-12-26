@@ -3,7 +3,7 @@
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { CheckResult, Overlay, runCheck } from "./check";
+import { CheckResult, isLibrary, Overlay, runCheck } from "./check";
 
 export interface Change {
   file: string;
@@ -30,7 +30,8 @@ export async function newProblem(
   compiler: string,
   changes: Change[],
   programs: Change[] = [],
-  unsaved: { file: string; text: string }[] = []
+  unsaved: { file: string; text: string }[] = [],
+  canCheckLibrary = false
 ): Promise<string | undefined> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "meem-rename-"));
   try {
@@ -47,9 +48,10 @@ export async function newProblem(
     let found: string | undefined;
     const work = async () => {
       for (let c = queue.shift(); c && !found; c = queue.shift()) {
+        const library = canCheckLibrary && isLibrary(c.before);
         const [a, b] = [
-          await runCheck(compiler, c.file, { text: c.before, overlays: before }),
-          await runCheck(compiler, c.file, { text: c.after, overlays: after }),
+          await runCheck(compiler, c.file, { text: c.before, overlays: before, library }),
+          await runCheck(compiler, c.file, { text: c.after, overlays: after, library }),
         ];
         const known = problems(a);
         for (const d of b.diagnostics) {

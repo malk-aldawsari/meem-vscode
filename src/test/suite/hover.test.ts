@@ -96,9 +96,9 @@ func main():
   });
 
   it("knows built-ins, nested calls, and value.fn()", async () => {
-    assert.strictEqual(await signature('parse("4", ', 11), "parse(text, «type»)");
-    assert.strictEqual(await signature("len([1, 2]", 8), "len(«collection») i64");
-    assert.match((await signature('print("a, (b", l', 15))!, /^print\(value, «value»/);
+    assert.strictEqual(await signature('parse("4", ', 11), "parse(text str, «T») (T, error?)");
+    assert.strictEqual(await signature("len([1, 2]", 8), "len(«items list[T]») i64");
+    assert.match((await signature('print("a, (b", l', 15))!, /^print\(«values T», \.\.\.\)/);
     assert.strictEqual(await signature("here.move(", 10), "move(p &Point, «by i64»)");
   });
 
@@ -164,7 +164,7 @@ func main():
     assert.match(point, /A point on the plane/);
     assert.match(await hovers("circle("), /Shape\.circle\(radius f64\)/);
     assert.match(await hovers("lib.move", 0, 1), /module lib/);
-    assert.match(await hovers("len("), /len\(collection\)/);
+    assert.match(await hovers("len("), /len\(text str\) i64\nlen\(items list\[T\]\) i64/);
     assert.match(await hovers("return f"), /return/);
   });
 

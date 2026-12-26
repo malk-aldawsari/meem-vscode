@@ -52,7 +52,8 @@ The compiler is looked up in this order: `meem.path`, then the one the extension
 ## Limits
 
 - Errors describe the saved file; they are refreshed on save, not on every key.
-- The compiler does not report the types of names, so hover works them out itself. Where it cannot, it shows the name without a type.
+- Types, definitions and uses come from the compiler (`meem --symbols`, from Meem 0.20.3 on). Inside a function with a syntax error, and with an older compiler or none, the extension reads the code itself, and may show a name without its type.
+- Completion and signatures work on code that is still being written, so they always use the extension's own reading, with the compiler's list of built-ins and modules.
 - A file with definitions and no `func main()` is taken for a library, and is not asked for one.
 
 ## Development
@@ -63,7 +64,7 @@ npm run compile
 npm run test:grammar            # grammar and unit tests, no VS Code needed
 npm test                        # the full suite inside VS Code (needs a display, or Xvfb)
 npm run generate-grammar        # regenerate the grammar and data/language.json from `meem` on PATH (or MEEM=/path/to/meem)
-npm run package                 # meem-0.3.1.vsix
+npm run package                 # meem-0.4.0.vsix
 ```
 
 The full suite runs headless in a container (see `docker/`):

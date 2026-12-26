@@ -1,7 +1,8 @@
 // Gives every name in a file its meaning, and every expression its type as far
 // as it can be told. Nothing here fails: what is not understood has no meaning
 // and no type, and the callers say so instead of guessing.
-import { Body, Cursor, FileDecls, parseType, Sym } from "./declarations";
+import { Body, Cursor, FileDecls, parseType, Sym, typeFrom } from "./declarations";
+import type { BuiltinSignature } from "./info";
 import { Line, Token } from "./lexer";
 import type { Project } from "./project";
 import { BOOL, CHAR, ERROR, F64, I64, isVoid, named, NameType, show, STR, strip, substitute, Type, unify } from "./types";
@@ -32,6 +33,8 @@ export interface Binding {
   unresolved: Token[];
   /** What stands before each `.`, by the offset of the dot. */
   receivers: Map<number, Value>;
+  /** The types of the arguments of each call, by the offset of its `(`. */
+  calls: Map<number, (Type | undefined)[]>;
   /** Parameters, variables and type parameters. */
   locals: Sym[];
 }
@@ -64,7 +67,7 @@ class Binder {
   private body: Body | undefined;
 
   constructor(private readonly project: Project, private readonly decls: FileDecls) {
-    this.out = { decls, refs: new Map(), unresolved: [], receivers: new Map(), locals: [] };
+    this.out = { decls, refs: new Map(), unresolved: [], receivers: new Map(), calls: new Map(), locals: [] };
   }
 
   run(): Binding {
@@ -713,7 +716,7 @@ class Binder {
   }
 
   private call(c: Cursor, callee: Value): Value {
-    c.next();
+    const open = c.next()!;
     const sym = callee.sym;
     const typeArgs = sym?.kind === "builtin" ? this.project.info.builtins.find((b) => b.name === sym.name)?.type_args ?? [] : [];
     const fields = sym?.kind === "struct" || sym?.kind === "member" ? sym.children : undefined;
@@ -746,13 +749,14 @@ class Binder {
       }
     }
     c.take(")");
+    this.out.calls.set(open.start, args.map((a) => a.written ?? a.value.type));
 
     if (!sym) {
       const f = strip(callee.type);
       return { type: f?.k === "func" ? f.ret : undefined };
     }
     if (sym.kind === "builtin") {
-      return { type: this.builtinType(sym, args.map((a) => a.value.type), args.find((a) => a.written)?.written) };
+      return { type: builtinType(sym, args.map((a) => a.written ?? a.value.type)) };
     }
     const owner = sym.kind === "member" ? sym.parent! : sym;
     const params = owner.typeParams ?? [];
@@ -782,55 +786,47 @@ class Binder {
     return {};
   }
 
-  private builtinType(sym: Sym, args: (Type | undefined)[], written: Type | undefined): Type | undefined {
-    const first = strip(args[0]);
-    const arg = (i: number) => (first?.k === "name" ? first.args[i] : undefined);
-    const fallible = (t: Type | undefined): Type | undefined => t && { k: "tuple", names: ["", ""], items: [t, ERROR] };
-    switch (sym.name) {
-      case "range":
-        return named("range", [I64]);
-      case "parse":
-        return fallible(written);
-      case "convert":
-      case "wrapping":
-        return written;
-      case "alloc":
-      case "raw_slice":
-        return written && named("slice", [written]);
-      case "try_alloc":
-        return fallible(written && named("slice", [written]));
-      case "alloc_raw":
-        return written && named("pointer", [written]);
-      case "str_from_bytes":
-        return fallible(STR);
-      case "new":
-        return first && named("pointer", [first]);
-      case "deref":
-        return arg(0);
-      case "copy":
-      case "list_of":
-      case "chunk":
-      case "wrapping_add":
-      case "wrapping_sub":
-      case "wrapping_mul":
-        return args[0];
-      case "slice":
-        return arg(0) && named("slice", [arg(0)!]);
-      case "keys":
-        return arg(0) && list(arg(0)!);
-      case "values":
-        return arg(1) && list(arg(1)!);
-      case "remove":
-        return first?.k === "name" && first.name === "map" ? arg(1) : undefined;
+}
+
+/** Which parameter the argument with this index is for: one that repeats takes all that follow. */
+export function parameterOf(s: BuiltinSignature, index: number): number {
+  const repeats = s.params.findIndex((p) => p.variadic);
+  return repeats >= 0 && index > repeats ? repeats : index;
+}
+
+/** Whether a form of a built-in can take these arguments, as far as their types are known. */
+export function accepts(s: BuiltinSignature, args: (Type | undefined)[]): boolean {
+  const generic = s.type_params.map((t) => t.name);
+  return args.every((a, i) => {
+    const wanted = typeFrom(s.params[parameterOf(s, i)]?.type ?? null);
+    const actual = a?.k === "optional" ? a.of : a;
+    if (!wanted || !actual || (wanted.k === "name" && generic.includes(wanted.name))) {
+      return true;
     }
-    // The rest say their type in words the language has: `list[str]`, `i64?`.
-    const m = /^([a-z_0-9]+)(?:\[([a-z0-9_]+)\])?(\?)?$/.exec(sym.returns ?? "");
-    if (!m || !(this.isTypeWord(m[1]) || m[1] === "c_str") || (m[2] && !this.isTypeWord(m[2]))) {
-      return undefined;
-    }
-    const t = named(m[1], m[2] ? [named(m[2])] : []);
-    return m[3] ? { k: "optional", of: t } : t;
+    return wanted.k === actual.k && (wanted.k !== "name" || actual.k !== "name" || wanted.name === actual.name);
+  });
+}
+
+function builtinType(sym: Sym, args: (Type | undefined)[]): Type | undefined {
+  if (sym.name === "range") {
+    return named("range", [I64]); // only `loop` takes it, so it has no type of its own
   }
+  const s = sym.signatures!.find((f) => accepts(f, args));
+  const returns = typeFrom(s?.returns ?? null);
+  if (!s || !returns) {
+    return undefined;
+  }
+  const generic = s.type_params.map((t) => t.name);
+  const map = new Map<string, Type>();
+  s.params.forEach((p, i) => unify(typeFrom(p.type)!, args[i], generic, map));
+  // `T` that no argument tells is not a type.
+  const known = (t: Type): boolean =>
+    t.k === "name"
+      ? (t.args.length > 0 || !generic.includes(t.name) || map.has(t.name)) && t.args.every(known)
+      : t.k === "optional"
+        ? known(t.of)
+        : t.k !== "tuple" || t.items.every(known);
+  return known(returns) ? substitute(returns, map) : undefined;
 }
 
 export interface FieldInfo {

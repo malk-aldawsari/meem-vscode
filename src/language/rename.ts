@@ -1,19 +1,21 @@
 // Renaming across a project. It refuses rather than guess: every use must be
-// understood, and the new name must not meet another meaning on the way.
+// understood, and the new name must not meet another meaning on the way. The
+// compiler tells the uses; where a program has errors, the extension reads it.
+import { Answer, Place } from "./answer";
 import { Binding } from "./binder";
 import { Sym } from "./declarations";
 import { Token } from "./lexer";
 import { Project } from "./project";
-import { Place, refAt } from "./query";
+import { Named, nameAt } from "./query";
 
 /** `related`: every file where the name can be seen. */
 export type RenameResult = { places: Place[]; related: string[] } | { error: string };
 
 const same = (a: Sym, b: Sym) => a.file === b.file && a.start === b.start && a.kind === b.kind;
 
-export function renameTarget(project: Project, file: string, offset: number): Place | { error: string } {
-  const ref = refAt(project, file, offset);
-  if (!ref) {
+export function renameTarget(project: Project, file: string, offset: number, answer?: Answer): Named | { error: string } {
+  const ref = nameAt(project, file, offset, answer);
+  if (!ref || !/^\w+$/.test(ref.sym.name)) {
     return { error: "There is no name here that can be renamed." };
   }
   const { sym } = ref;
@@ -35,16 +37,23 @@ export function renameTarget(project: Project, file: string, offset: number): Pl
   if (project.isStandard(sym.file)) {
     return { error: `'${sym.name}' belongs to the standard library.` };
   }
-  return { file, start: ref.start, end: ref.end };
+  return ref;
 }
 
-/** `files`: every file of the project. */
-export function rename(project: Project, files: string[], file: string, offset: number, newName: string): RenameResult {
-  const target = renameTarget(project, file, offset);
+/** `files`: every file of the project. `ask`: the compiler's answer about a program. */
+export async function rename(
+  project: Project,
+  files: string[],
+  file: string,
+  offset: number,
+  newName: string,
+  ask: (file: string) => Promise<Answer | undefined> = async () => undefined
+): Promise<RenameResult> {
+  const target = renameTarget(project, file, offset, await ask(file));
   if ("error" in target) {
     return target;
   }
-  const { sym } = refAt(project, file, offset)!;
+  const { sym } = target;
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(newName) || newName === "_") {
     return { error: `'${newName}' is not a name: names are letters, digits and '_' (ASCII), and do not start with a digit.` };
   }
@@ -58,6 +67,7 @@ export function rename(project: Project, files: string[], file: string, offset: 
   const local = !!sym.scope;
   // The files where the name can appear: those that reach its file through imports.
   const related = local || sym.kind === "module" || sym.isPrivate ? [sym.file] : reaching(project, [...new Set([...files, file, sym.file])], sym);
+  const told = await placesTold(project, sym, related, ask);
   const places: Place[] = [];
   for (const f of related) {
     const b = project.binding(f);
@@ -66,9 +76,11 @@ export function rename(project: Project, files: string[], file: string, offset: 
     }
     const where = local ? enclosing(b, sym) : { start: 0, end: Infinity };
     const inside = (at: { start: number }) => where.start <= at.start && at.start < where.end;
-    const uses = [...b.refs.values()].filter((r) => same(r.sym, sym) && text(b, r) === sym.name);
+    const uses = told
+      ? told.filter((p) => p.file === f)
+      : [...b.refs.values()].filter((r) => same(r.sym, sym) && text(b, r) === sym.name);
 
-    const unknown = b.unresolved.find((t) => t.text === sym.name && inside(t));
+    const unknown = !told && b.unresolved.find((t) => t.text === sym.name && inside(t));
     if (unknown) {
       return { error: `'${sym.name}' at ${place(b, f, unknown)} could not be understood, so it is not certain whether it is the same name. Nothing was renamed.` };
     }
@@ -92,6 +104,40 @@ export function rename(project: Project, files: string[], file: string, offset: 
     return { error: `'${newName}' is already the name of something this file can see.` };
   }
   return { places, related };
+}
+
+/** Every use according to the compiler, or undefined when some program has errors: then not all may be there. */
+async function placesTold(project: Project, sym: Sym, related: string[], ask: (file: string) => Promise<Answer | undefined>): Promise<Place[] | undefined> {
+  const answers = await Promise.all(programs(project, related).map(ask));
+  const places = new Map<string, Place>();
+  let known = false;
+  for (const a of answers) {
+    if (!a?.result.ok) {
+      return undefined;
+    }
+    const listed = a.definedAt(sym, sym.name);
+    known ||= !!listed;
+    for (const p of listed ? a.everywhere(listed) : []) {
+      places.set(`${p.file}:${p.start}`, p);
+    }
+  }
+  const all = [...places.values()];
+  // A use in a file this extension did not count on means that it misread the project.
+  return known && all.every((p) => related.includes(p.file)) ? all : undefined;
+}
+
+/** Few files whose imports reach all the others: an answer covers everything its file imports. */
+function programs(project: Project, files: string[]): string[] {
+  const reach = files.map((f) => ({ f, all: project.closure(f) })).sort((a, b) => b.all.size - a.all.size);
+  const covered = new Set<string>();
+  const out: string[] = [];
+  for (const { f, all } of reach) {
+    if (!covered.has(f)) {
+      out.push(f);
+      all.forEach((x) => covered.add(x));
+    }
+  }
+  return out;
 }
 
 function text(b: Binding, at: { start: number; end: number }): string {

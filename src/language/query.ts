@@ -1,7 +1,9 @@
 // The questions an editor asks: what can be written here, what is this name,
 // where is it defined. No vscode import.
-import { fieldsOf, Ref, Value } from "./binder";
+import { Answer, ListedSymbol, Place } from "./answer";
+import { accepts, fieldsOf, parameterOf, Ref, Value } from "./binder";
 import { Param, Sym } from "./declarations";
+import type { BuiltinSignature } from "./info";
 import { insideOpaque, Line, rowOf, Token } from "./lexer";
 import { Project } from "./project";
 import { show, strip, Type } from "./types";
@@ -19,8 +21,9 @@ export interface Item {
   call?: boolean;
 }
 
-export function describe(sym: Sym, type?: Type): string {
-  const typed = (t: Type | undefined) => (t ? ` ${show(t)}` : "");
+/** `type`: at the place asked about; a string when the compiler said it. */
+export function describe(sym: Sym, type?: Type | string): string {
+  const typed = (t: Type | string | undefined) => (t ? ` ${typeof t === "string" ? t : show(t)}` : "");
   switch (sym.kind) {
     case "function":
       return `${sym.isPrivate ? "private " : ""}${sym.extern ? "extern " : ""}func ${signature(sym)}`;
@@ -39,7 +42,7 @@ export function describe(sym: Sym, type?: Type): string {
     case "module":
       return `module ${sym.name}`;
     case "builtin":
-      return sym.usage!.map((u) => u + (sym.returns && sym.returns !== "unknown" ? `  →  ${sym.returns}` : "")).join("\n");
+      return sym.signatures!.map((s) => s.label).join("\n") || sym.name;
     case "typeParameter":
       return `${sym.name} (type parameter)`;
     default:
@@ -152,16 +155,8 @@ function callableOn(project: Project, file: string, type: Type): Item[] {
         (first.name === type.name && (type.file ? project.typeSymbol(first) === project.typeSymbol(type) : !project.typeSymbol(first))))
     );
   });
-  const takes: Record<string, string[]> = {
-    text: ["str"],
-    strings: ["list"],
-    list: ["list"],
-    map: ["map"],
-    slice: ["slice"],
-    collection: ["str", "list", "map", "array", "slice"],
-  };
   const builtins = project.info.builtins.filter((f) =>
-    f.usage.split(/\s+or\s+/).some((u) => takes[/\(\s*(\w+)/.exec(u)?.[1] ?? ""]?.includes(type.name))
+    f.signatures.some((s) => s.params[0]?.kind === "value" && /^\w+/.exec(s.params[0].type)?.[0] === type.name)
   );
   return [...own.map((s) => item(s, 1)), ...builtins.map((f) => item(project.builtin(f.name)!, 2))];
 }
@@ -177,7 +172,7 @@ function item(sym: Sym, rank: number): Item {
       detail = `${sym.parent!.name}.${member(sym)}`;
       break;
     case "builtin":
-      detail = sym.usage![0];
+      detail = sym.signatures![0]?.label;
       break;
     case "struct":
     case "enum":
@@ -284,27 +279,18 @@ function build(head: string, params: string[], tail: string, doc?: string): Sign
   return { label: `${label})${tail}`, params: spans, doc };
 }
 
-function usageSignature(usage: string, returns: string | null | undefined, doc?: string): Signature | undefined {
-  const open = usage.indexOf("(");
-  const close = usage.lastIndexOf(")");
-  if (open < 0 || close < open) {
-    return undefined;
-  }
+function builtinSignature(s: BuiltinSignature, doc?: string): Signature {
   const params: [number, number][] = [];
-  let start = open + 1;
-  for (let i = start; i <= close; i++) {
-    if (i === close || usage[i] === ",") {
-      const text = usage.slice(start, i);
-      const lead = text.length - text.trimStart().length;
-      const trail = /\[?$/.exec(text.trimEnd())![0].length;
-      if (text.trim()) {
-        params.push([start + lead, start + lead + text.trim().length - trail]);
-      }
-      start = i + 1;
+  let from = s.label.indexOf("(") + 1;
+  for (const p of s.params) {
+    const text = p.kind === "type" ? p.type : `${p.name} ${p.ref ? "&" : ""}${p.type}`;
+    const start = s.label.indexOf(text, from);
+    if (start >= 0) {
+      from = start + text.length;
+      params.push([start, from]);
     }
   }
-  const label = usage.slice(0, close + 1) + (returns && returns !== "unknown" ? ` ${returns}` : "");
-  return { label, params, doc, variadic: usage.includes("...") };
+  return { label: s.label, params, doc, variadic: s.params.some((p) => p.variadic) };
 }
 
 export function signatureHelp(project: Project, file: string, offset: number): SignatureHelp | undefined {
@@ -361,12 +347,18 @@ export function signatureHelp(project: Project, file: string, offset: number): S
       const i = ref.sym.children.findIndex((f) => f.name === named);
       activeParam = i >= 0 ? i : activeParam;
     }
-    let active = signatures.findIndex((s) => s.params.length > activeParam);
+    const args = b.calls.get(tokens[index].start) ?? [];
+    const fits = (s: Signature, i: number) =>
+      (s.params.length > activeParam || !!s.variadic) && (ref.sym.kind !== "builtin" || accepts(ref.sym.signatures![i], args));
+    let active = signatures.findIndex(fits);
+    if (active < 0) {
+      active = signatures.findIndex((s) => s.params.length > activeParam);
+    }
     if (active < 0) {
       active = signatures.length - 1;
     }
-    if (signatures[active].variadic) {
-      activeParam = Math.min(activeParam, signatures[active].params.length - 1);
+    if (ref.sym.kind === "builtin") {
+      activeParam = parameterOf(ref.sym.signatures![active], activeParam);
     }
     return { signatures, active, activeParam };
   }
@@ -405,7 +397,7 @@ function signaturesOf(ref: Ref): Signature[] {
     case "enum":
       return [build(sym.name, ["number i64"], ` (${sym.name}, error?)`, doc)];
     case "builtin":
-      return sym.usage!.flatMap((u) => usageSignature(u, sym.returns, doc) ?? []);
+      return sym.signatures!.map((s) => builtinSignature(s, doc));
     default: {
       const t = strip(ref.type ?? sym.type);
       return t?.k === "func" ? [build(sym.name, t.params.map(show), show(t.ret) === "void" ? "" : ` ${show(t.ret)}`, doc)] : [];
@@ -433,15 +425,58 @@ export function refAt(project: Project, file: string, offset: number): Ref | und
   return undefined;
 }
 
-export function hover(project: Project, file: string, offset: number): Hover | undefined {
+/** A name in the editor. `listed` is there when the compiler told what it is. */
+export interface Named {
+  sym: Sym;
+  start: number;
+  end: number;
+  type?: Type | string;
+  listed?: ListedSymbol;
+}
+
+/** What the compiler says of a name; and what this extension makes of it where the compiler has no answer, as in a function with a syntax error. */
+export function nameAt(project: Project, file: string, offset: number, answer?: Answer): Named | undefined {
+  const told = answer?.at(offset);
+  const own = refAt(project, file, offset);
+  if (!told || (told.symbol.kind === "module" && own?.sym.kind === "module")) {
+    return own;
+  }
+  const { symbol, start, end } = told;
+  const sym = answer!.sym(symbol);
+  // For a field of `Box[T]` the compiler gives `T`; the place itself may say more.
+  const generic = symbol.kind === "field" && !!sym.parent?.typeParams?.length;
+  const type = (generic && own?.type) || (symbol.type ?? own?.type);
+  return { sym, start, end, type, listed: symbol };
+}
+
+function codeOf({ sym, type, listed }: Named): string {
+  if (sym.kind === "function" && listed?.signature) {
+    return `${sym.isPrivate ? "private " : ""}${listed.kind === "extern" ? "extern " : ""}${listed.signature}`;
+  }
+  // Only the compiler knows it: the fields of a tuple, for one.
+  const inside = listed?.container ? `${listed.container}.` : "";
+  if (sym.kind === "field" && !sym.parent) {
+    return `${inside}${sym.name}${type ? ` ${typeof type === "string" ? type : show(type)}` : ""}`;
+  }
+  if (sym.kind === "member" && !sym.parent) {
+    return `${inside}${listed?.signature ?? sym.name}`;
+  }
+  if ((sym.kind === "struct" || sym.kind === "enum") && !sym.children) {
+    return `${sym.kind} ${sym.name}`;
+  }
+  return describe(sym, type);
+}
+
+export function hover(project: Project, file: string, offset: number, answer?: Answer): Hover | undefined {
   const b = project.binding(file);
   if (!b) {
     return undefined;
   }
-  const ref = refAt(project, file, offset);
-  if (ref) {
-    const doc = ref.sym.kind === "module" && ref.sym.target ? moduleDoc(project, ref.sym.target) : docText(ref.sym);
-    return { code: describe(ref.sym, ref.type), doc, start: ref.start, end: ref.end };
+  const found = nameAt(project, file, offset, answer);
+  if (found) {
+    const { sym, start, end, listed } = found;
+    const doc = sym.kind === "module" && sym.target ? moduleDoc(project, sym.target) : listed?.doc.join("  \n") || docText(sym);
+    return { code: codeOf(found), doc, start, end };
   }
   const at = lineAt(b.decls.lexed.lines, offset + 1);
   const t = at?.line.tokens.find((k) => k.kind === "ident" && k.start <= offset && offset <= k.end);
@@ -460,14 +495,8 @@ function moduleDoc(project: Project, target: string): string | undefined {
   return names.length ? names.join(", ") : undefined;
 }
 
-export interface Place {
-  file: string;
-  start: number;
-  end: number;
-}
-
-export function definition(project: Project, file: string, offset: number): Place | undefined {
-  const sym = refAt(project, file, offset)?.sym;
+export function definition(project: Project, file: string, offset: number, answer?: Answer): Place | undefined {
+  const sym = nameAt(project, file, offset, answer)?.sym;
   if (!sym) {
     return undefined;
   }

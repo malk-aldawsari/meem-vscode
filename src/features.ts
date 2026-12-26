@@ -39,6 +39,17 @@ function completionItem(i: Item, bracketFollows: boolean): vscode.CompletionItem
   return out;
 }
 
+/** An editor that waits long feels broken: after a while the extension's own reading does. */
+function promptly<T>(answer: Promise<T | undefined>): Promise<T | undefined> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(undefined), 3000);
+    void answer.then((a) => {
+      clearTimeout(timer);
+      resolve(a);
+    });
+  });
+}
+
 async function renameEdits(
   service: LanguageService,
   compilers: CompilerManager,
@@ -61,7 +72,7 @@ async function renameEdits(
     }
   }
   const { project } = service;
-  const result = rename(project, [...files], doc.fileName, offset, newName);
+  const result = await rename(project, [...files], doc.fileName, offset, newName, (f) => service.symbols(f));
   if ("error" in result) {
     throw new Error(result.error);
   }
@@ -87,7 +98,7 @@ async function renameEdits(
         const text = project.decls(file)?.lexed.text;
         return text === undefined ? [] : [{ file, before: text, after: text }];
       });
-    const problem = await newProblem(compiler.path, [...changes.values()], programs, unsaved);
+    const problem = await newProblem(compiler.path, [...changes.values()], programs, unsaved, service.has("check-library"));
     if (problem) {
       throw new Error(`Renaming to '${newName}' would break the program (${problem}). Nothing was renamed.`);
     }
@@ -134,7 +145,8 @@ export function registerFeatures(service: LanguageService, compilers: CompilerMa
     ),
     vscode.languages.registerDefinitionProvider(SELECTOR, {
       async provideDefinition(doc, position) {
-        const found = definition(service.project, doc.fileName, doc.offsetAt(position));
+        const answer = await promptly(service.symbols(doc.fileName));
+        const found = definition(service.project, doc.fileName, doc.offsetAt(position), answer);
         if (!found) {
           return undefined;
         }
@@ -143,8 +155,9 @@ export function registerFeatures(service: LanguageService, compilers: CompilerMa
       },
     }),
     vscode.languages.registerRenameProvider(SELECTOR, {
-      prepareRename(doc, position) {
-        const found = renameTarget(service.project, doc.fileName, doc.offsetAt(position));
+      async prepareRename(doc, position) {
+        const answer = await promptly(service.symbols(doc.fileName));
+        const found = renameTarget(service.project, doc.fileName, doc.offsetAt(position), answer);
         if ("error" in found) {
           throw new Error(found.error);
         }
@@ -153,8 +166,9 @@ export function registerFeatures(service: LanguageService, compilers: CompilerMa
       provideRenameEdits: (doc, position, newName) => renameEdits(service, compilers, doc, doc.offsetAt(position), newName),
     }),
     vscode.languages.registerHoverProvider(SELECTOR, {
-      provideHover(doc, position) {
-        const found = hover(service.project, doc.fileName, doc.offsetAt(position));
+      async provideHover(doc, position) {
+        const answer = await promptly(service.symbols(doc.fileName));
+        const found = hover(service.project, doc.fileName, doc.offsetAt(position), answer);
         if (!found) {
           return undefined;
         }

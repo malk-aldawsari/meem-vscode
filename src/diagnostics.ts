@@ -1,17 +1,8 @@
 import * as vscode from "vscode";
-import * as fs from "fs";
-import * as path from "path";
 import { CompilerManager } from "./compiler";
-import { LanguageService } from "./service";
-import { CheckDiagnostic, CheckResult, dropNoMainForLibrary, Limiter, runCheck, utf16Offset } from "./check";
-
-function realPath(file: string): string {
-  try {
-    return fs.realpathSync(file);
-  } catch {
-    return path.resolve(file);
-  }
-}
+import { LanguageService, realPath } from "./service";
+import { CheckDiagnostic, CheckResult, dropNoMainForLibrary, isLibrary, Limiter, runCheck } from "./check";
+import { utf16Offset } from "./language/answer";
 
 interface Checked {
   /** Files that were part of the last program that loaded (real paths). */
@@ -100,7 +91,10 @@ export class Checker implements vscode.Disposable {
         return;
       }
       const result = await this.limiter.run(async () =>
-        controller.signal.aborted ? undefined : runCheck(compiler.path, doc.fileName, { signal: controller.signal })
+        controller.signal.aborted ? undefined : runCheck(compiler.path, doc.fileName, {
+              library: this.language.has("check-library") && isLibrary(doc.getText()),
+              signal: controller.signal,
+            })
       );
       if (result && !controller.signal.aborted) {
         this.publish(root, this.convert(doc, result));
@@ -138,7 +132,7 @@ export class Checker implements vscode.Disposable {
       byUri.set(key, list);
     }
     const previous = this.checked.get(doc.uri.toString())?.files ?? [];
-    // When a file does not parse, `files` is empty: keep what was known.
+    // A compiler before 0.20.3 gives no `files` when there are errors: keep what was known.
     const files = result.files.length ? result.files.map((f) => realPath(f.path)) : previous;
     return { files: new Set(files), byUri };
   }

@@ -33,14 +33,14 @@ if (args[0] === "--from-json") {
   compilerVersion = JSON.parse(run(meem, "--version", "--json")).version;
   modules = {};
   for (const m of JSON.parse(run(meem, "--list-modules", "--json")).modules.filter((m) => m.origin === "standard")) {
-    const { module, functions, structs, constants } = JSON.parse(run(meem, "--list-module", m.name, "--json"));
+    const { module, functions, structs, enums, errors, constants } = JSON.parse(run(meem, "--list-module", m.name, "--json"));
     // No file paths: they belong to the machine this ran on.
-    modules[module] = { module, functions, structs, constants };
+    modules[module] = { module, functions, structs, enums, errors, constants };
   }
 }
 
-if (lang.contract !== 2 && lang.contract !== 3) {
-  console.warn(`warning: tools contract ${lang.contract} is newer than this script knows (2-3); check the output.`);
+if (lang.contract !== 4) {
+  console.warn(`warning: tools contract ${lang.contract} is not the one this script knows (4); check the output.`);
 }
 
 const escape = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -218,8 +218,8 @@ writeFileSync(configPath, JSON.stringify(config, null, 2) + "\n");
 
 if (modules) {
   mkdirSync(join(root, "data"), { recursive: true });
-  const { keywords, types, constants, extern_types, builtins } = lang;
-  const data = { compiler: compilerVersion, keywords, types, constants, extern_types, builtins, modules };
+  const { features, keywords, types, constants, extern_types, builtins, standard_errors } = lang;
+  const data = { compiler: compilerVersion, features, keywords, types, constants, extern_types, builtins, standard_errors, modules };
   writeFileSync(join(root, "data", "language.json"), JSON.stringify(data, null, 1) + "\n");
 }
 

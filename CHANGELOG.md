@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+- Updated to Meem 0.20.3 and its tools contract 4.
+- **Hover, go to definition and rename use the compiler's own answers** (`meem --symbols`), unsaved edits included, so a type shown is the type the compiler gives. The extension's own reading of the code stays for a function with a syntax error, and for an older compiler or none.
+- **Libraries**: a file with no `func main` is checked with `--check --library`, so errors inside functions that nothing calls yet are found too.
+- **Signatures of built-ins** have their parameters' types, and the form that fits the arguments is shown first.
+- Standard errors are described on hover and in completion.
+
 ## 0.3.1
 
 - Updated to Meem 0.20.2, which removed `void`: it is no longer highlighted or completed as a type.

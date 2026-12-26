@@ -2,7 +2,7 @@
 import * as path from "path";
 import { Binding, bind } from "./binder";
 import { FileDecls, ImportDecl, parseFile, Sym } from "./declarations";
-import { Builtin, LanguageInfo, STANDARD_ERRORS, stubSource } from "./info";
+import { Builtin, LanguageInfo, stubSource } from "./info";
 import { NameType, Type } from "./types";
 
 export interface Host {
@@ -34,7 +34,7 @@ export class Project {
     for (const b of info.builtins) {
       this.builtins.set(b.name, builtinSymbol(b));
     }
-    this.errors = STANDARD_ERRORS.map((name) => ({ kind: "error", name, file: "", start: -1, end: -1, doc: ["A standard error."] }));
+    this.errors = info.standard_errors.map((e) => ({ kind: "error", name: e.name, file: "", start: -1, end: -1, doc: [`A standard error: ${e.description}.`] }));
   }
 
   /** Call when any file may have changed: what was derived from several files is dropped. */
@@ -232,7 +232,6 @@ function builtinSymbol(b: Builtin): Sym {
     start: -1,
     end: -1,
     doc: [b.summary],
-    usage: b.usage.split(/\s+or\s+/),
-    returns: b.returns,
+    signatures: b.signatures,
   };
 }

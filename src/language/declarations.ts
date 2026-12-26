@@ -1,4 +1,5 @@
 // What a file declares: imports, functions, structs, enums, errors, constants.
+import type { BuiltinSignature } from "./info";
 import { lex, Lexed, Line, rowOf, Token } from "./lexer";
 import { Type, VOID } from "./types";
 
@@ -48,9 +49,8 @@ export interface Sym {
   valueTokens?: Token[];
   /** module: the file it resolves to */
   target?: string;
-  /** builtin: the usage lines and the return type, as the compiler words them */
-  usage?: string[];
-  returns?: string | null;
+  /** builtin: one for each form */
+  signatures?: BuiltinSignature[];
 }
 
 export interface ImportDecl {
@@ -113,6 +113,11 @@ export class Cursor {
   get done(): boolean {
     return this.i >= this.tokens.length;
   }
+}
+
+/** A type as the compiler writes it in its answers. */
+export function typeFrom(text: string | null): Type | undefined {
+  return text ? parseType(new Cursor(lex(text).lines[0]?.tokens ?? []), "") : undefined;
 }
 
 export function parseType(c: Cursor, file: string): Type | undefined {

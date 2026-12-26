@@ -1,7 +1,8 @@
-// The compiler's `--check --json` output (docs/tools-contract.md of the
+// The compiler's `--check --json` and `--symbols --json` output (docs/handbook/tools of the
 // compiler). No vscode import, so it can be unit-tested directly.
 import { execFile } from "child_process";
 import * as path from "path";
+import { SymbolsResult } from "./language/answer";
 
 export interface CheckRelated {
   kind: string;
@@ -34,6 +35,8 @@ export interface CheckResult {
   path: string | null;
   diagnostics: CheckDiagnostic[];
   files: { file: string; path: string; standard: boolean; main: boolean }[];
+  /** Before contract 4, empty when the file has errors. */
+  imports: { target: string; quoted: boolean; path: string | null }[];
 }
 
 export interface Overlay {
@@ -50,9 +53,10 @@ export interface CheckOptions {
   signal?: AbortSignal;
 }
 
-export function runCheck(compiler: string, file: string, options: CheckOptions = {}): Promise<CheckResult> {
+/** Runs a question about a file, and returns the JSON the compiler prints. */
+function ask<T>(compiler: string, question: string[], file: string, options: CheckOptions, valid: (answer: Partial<T>) => boolean): Promise<T> {
   const { text, overlays = [], signal } = options;
-  const args = ["--check", "--json", ...(text === undefined ? [] : ["--stdin"]), file];
+  const args = [...question, "--json", ...(text === undefined ? [] : ["--stdin"]), file];
   for (const o of overlays) {
     args.push("--overlay", `${o.path}=${o.content}`);
   }
@@ -64,15 +68,15 @@ export function runCheck(compiler: string, file: string, options: CheckOptions =
       (err, stdout, stderr) => {
         // Exit code 2 means "errors were found"; the JSON is complete then too.
         try {
-          const result = JSON.parse(stdout) as CheckResult;
-          if (Array.isArray(result.diagnostics)) {
-            resolve({ ...result, files: result.files ?? [] });
+          const result = JSON.parse(stdout) as Partial<T>;
+          if (valid(result)) {
+            resolve(result as T);
             return;
           }
         } catch {
           // fall through to the error
         }
-        reject(err && !stderr ? err : new Error(stderr.trim() || "the compiler's check printed no JSON"));
+        reject(err && !stderr ? err : new Error(stderr.trim() || `${question.join(" ")} printed no JSON`));
       }
     );
     if (text !== undefined) {
@@ -82,18 +86,16 @@ export function runCheck(compiler: string, file: string, options: CheckOptions =
   });
 }
 
-/** A column counted in code points (1-based) as a UTF-16 offset (0-based). */
-export function utf16Offset(line: string, column: number): number {
-  let offset = 0;
-  let seen = 1;
-  for (const ch of line) {
-    if (seen >= column) {
-      break;
-    }
-    offset += ch.length;
-    seen++;
-  }
-  return offset;
+/** `library`: only for a compiler with the feature `check-library`. */
+export async function runCheck(compiler: string, file: string, options: CheckOptions & { library?: boolean } = {}): Promise<CheckResult> {
+  const question = options.library ? ["--check", "--library"] : ["--check"];
+  const result = await ask<CheckResult>(compiler, question, file, options, (r) => Array.isArray(r.diagnostics));
+  return { ...result, files: result.files ?? [], imports: result.imports ?? [] };
+}
+
+/** Only for a compiler with the feature `symbols`. */
+export function runSymbols(compiler: string, file: string, options: CheckOptions = {}): Promise<SymbolsResult> {
+  return ask<SymbolsResult>(compiler, ["--symbols"], file, options, (r) => Array.isArray(r.symbols));
 }
 
 /** Lets a few tasks run at a time; the others wait their turn. */
@@ -122,15 +124,17 @@ export class Limiter {
   }
 }
 
+/**
+ * Whether a file is a library: it defines something and has no `func main`.
+ * An empty file, or one with only statements, is a program that lacks its main.
+ */
+export function isLibrary(source: string): boolean {
+  return /^(?:private\s+)?(?:danger\s+)?(?:func|struct|cstruct|enum|errors|const|extern)\b/m.test(source) && !/^func\s+main\b/m.test(source);
+}
+
 const NO_MAIN = "E0583";
 
-/**
- * `--check` treats the file it is given as a program, so a library (a file of
- * definitions meant to be imported) is reported as having no `func main()`.
- * That is not an error in a library, so it is dropped when the file defines
- * something.
- */
+/** For a compiler before 0.20.3, which has no `--check --library`. */
 export function dropNoMainForLibrary(diagnostics: CheckDiagnostic[], source: string): CheckDiagnostic[] {
-  const definesSomething = /^(?:private\s+)?(?:danger\s+)?(?:func|struct|cstruct|enum|errors|const|extern)\b/m.test(source);
-  return definesSomething ? diagnostics.filter((d) => d.id !== NO_MAIN) : diagnostics;
+  return isLibrary(source) ? diagnostics.filter((d) => d.id !== NO_MAIN) : diagnostics;
 }
