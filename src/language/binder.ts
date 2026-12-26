@@ -4,7 +4,7 @@
 import { Body, Cursor, FileDecls, parseType, Sym } from "./declarations";
 import { Line, Token } from "./lexer";
 import type { Project } from "./project";
-import { BOOL, CHAR, ERROR, F64, I64, named, NameType, show, STR, strip, substitute, Type, unify, VOID } from "./types";
+import { BOOL, CHAR, ERROR, F64, I64, isVoid, named, NameType, show, STR, strip, substitute, Type, unify } from "./types";
 
 export interface Value {
   type?: Type;
@@ -766,7 +766,7 @@ class Binder {
       }
     });
     if (sym.kind === "function") {
-      return { type: sym.ret === VOID ? undefined : substitute(sym.ret!, map) };
+      return { type: isVoid(sym.ret!) ? undefined : substitute(sym.ret!, map) };
     }
     if (sym.kind === "enum") {
       // `Color(1)`: the member with that number, or an error.

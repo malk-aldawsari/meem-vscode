@@ -1,5 +1,5 @@
 {
- "compiler": "0.20.1",
+ "compiler": "0.20.2",
  "keywords": [
   {
    "word": "if",
@@ -335,10 +335,6 @@
    "description": "true or false"
   },
   {
-   "word": "void",
-   "description": "the return type of a function that returns no value"
-  },
-  {
    "word": "nil",
    "description": "the type of the value nil"
   },
@@ -430,10 +426,6 @@
   {
    "word": "c_str",
    "c_type": "char * ending in a zero, passed as it is (no copy)"
-  },
-  {
-   "word": "void",
-   "c_type": "void (on return)"
   },
   {
    "word": "i8",

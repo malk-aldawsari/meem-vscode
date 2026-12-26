@@ -110,7 +110,7 @@ for (const compiler of COMPILER ? [COMPILER, undefined] : [undefined]) {
       for (const name of ["here", "points", "text", "err", "key", "helper", "main", "shapes", "fs", "m", "util", "move", "twice", "LIMIT"]) {
         assert.ok(all.has(name), name);
       }
-      for (const name of ["total", "count", "radius", "hidden", "for", "while"]) {
+      for (const name of ["total", "count", "radius", "hidden", "for", "while", "void"]) {
         assert.ok(!all.has(name), `${name} is not usable here`);
       }
       assert.strictEqual(all.get("here")!.detail, "shapes.Point".replace("shapes.", ""));

@@ -63,7 +63,7 @@ npm run compile
 npm run test:grammar            # grammar and unit tests, no VS Code needed
 npm test                        # the full suite inside VS Code (needs a display, or Xvfb)
 npm run generate-grammar        # regenerate the grammar and data/language.json from `meem` on PATH (or MEEM=/path/to/meem)
-npm run package                 # meem-0.3.0.vsix
+npm run package                 # meem-0.3.1.vsix
 ```
 
 The full suite runs headless in a container (see `docker/`):

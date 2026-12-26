@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+
+- Updated to Meem 0.20.2, which removed `void`: it is no longer highlighted or completed as a type.
+- A function type that returns nothing is shown the way it is now written: `func(str)`, not `func(str) void`.
+
 ## 0.3.0
 
 - **Errors in the editor**: a file is checked with `meem --check --json` when it is opened or saved. New setting `meem.checkOnSave`.

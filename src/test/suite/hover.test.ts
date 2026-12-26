@@ -33,6 +33,9 @@ const TIMES = 3
 func apply(f func(i64, str) bool, n i64) bool:
     return f(n, "a")
 
+func each(action func(i64), rest list[func(str)]):
+    action(len(rest))
+
 func main():
     here = lib.Point(1, y = 2)
     lib.move(&here, TIMES)
@@ -97,6 +100,12 @@ func main():
     assert.strictEqual(await signature("len([1, 2]", 8), "len(«collection») i64");
     assert.match((await signature('print("a, (b", l', 15))!, /^print\(value, «value»/);
     assert.strictEqual(await signature("here.move(", 10), "move(p &Point, «by i64»)");
+  });
+
+  it("writes a function type that returns nothing without a return type", async () => {
+    assert.match(await hovers("each(action"), /func each\(action func\(i64\), rest list\[func\(str\)\]\)\n/);
+    assert.match(await hovers("action func"), /\baction func\(i64\)\n/);
+    assert.strictEqual(await signature("action(len", 7), "action(«i64»)");
   });
 
   it("is quiet where a function is defined, and in a plain bracket", async () => {

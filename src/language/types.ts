@@ -43,6 +43,8 @@ export function named(name: string, args: Type[] = [], file = ""): NameType {
 }
 
 export const VOID = named("void");
+/** Also what a program for a compiler before 0.20.2 writes out. */
+export const isVoid = (type: Type) => type.k === "name" && type.name === "void" && !type.qualifier;
 export const BOOL = named("bool");
 export const I64 = named("i64");
 export const F64 = named("f64");
@@ -59,7 +61,8 @@ export function show(type: Type): string {
     case "tuple":
       return `(${type.items.map((t, i) => (type.names[i] ? `${type.names[i]} ` : "") + show(t)).join(", ")})`;
     case "func":
-      return `func(${type.params.map(show).join(", ")}) ${show(type.ret)}`;
+      // `void` is not written since 0.20.2: a function type with no return type returns nothing.
+      return `func(${type.params.map(show).join(", ")})${isVoid(type.ret) ? "" : ` ${show(type.ret)}`}`;
     case "size":
       return type.value;
   }

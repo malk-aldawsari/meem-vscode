@@ -2,7 +2,7 @@
   "name": "meem",
   "displayName": "Meem",
   "description": "Official Meem language support: errors as you save, completion, signatures, go to definition, rename, one-click run, and the compiler installed for you.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publisher": "meemlang",
   "license": "Apache-2.0",
   "icon": "images/icon.png",
@@ -155,7 +155,7 @@
     "test": "node ./out/test/runTest.js",
     "test:grammar": "npm run compile && node ./out/test/grammar.standalone.js",
     "vscode:prepublish": "npm run compile",
-    "package": "vsce package --out meem-0.3.0.vsix"
+    "package": "vsce package --out meem-0.3.1.vsix"
   },
   "devDependencies": {
     "@types/mocha": "^10.0.10",
