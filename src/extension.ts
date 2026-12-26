@@ -2,6 +2,8 @@ import * as vscode from "vscode";
 import * as path from "path";
 import { CompilerManager } from "./compiler";
 import { Checker } from "./diagnostics";
+import { registerFeatures } from "./features";
+import { LanguageService } from "./service";
 import { buildArgs, commandLine, runArgs, shellQuote } from "./commandLine";
 
 const TERMINAL_NAME = "Meem";
@@ -34,6 +36,7 @@ async function targetDocument(uri?: vscode.Uri): Promise<vscode.TextDocument | u
 
 export interface MeemApi {
   compilers: CompilerManager;
+  language: LanguageService;
   /** The last command line sent to the terminal (for tests). */
   lastCommandLine(): string | undefined;
 }
@@ -41,6 +44,7 @@ export interface MeemApi {
 export function activate(context: vscode.ExtensionContext): MeemApi {
   const log = vscode.window.createOutputChannel("Meem");
   const compilers = new CompilerManager(context, log);
+  const language = new LanguageService(context, compilers, log);
   let last: string | undefined;
 
   const send = async (uri: vscode.Uri | undefined, kind: "run" | "build") => {
@@ -70,6 +74,8 @@ export function activate(context: vscode.ExtensionContext): MeemApi {
   context.subscriptions.push(
     log,
     new Checker(compilers, log),
+    language,
+    ...registerFeatures(language),
     vscode.commands.registerCommand("meem.run", (uri?: vscode.Uri) => send(uri, "run")),
     vscode.commands.registerCommand("meem.build", (uri?: vscode.Uri) => send(uri, "build")),
     vscode.commands.registerCommand("meem.installCompiler", () => compilers.install()),
@@ -95,7 +101,7 @@ export function activate(context: vscode.ExtensionContext): MeemApi {
     void compilers.firstRun();
   }
 
-  return { compilers, lastCommandLine: () => last };
+  return { compilers, language, lastCommandLine: () => last };
 }
 
 export function deactivate(): void {

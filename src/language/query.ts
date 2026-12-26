@@ -1,0 +1,478 @@
+// The questions an editor asks: what can be written here, what is this name,
+// where is it defined. No vscode import.
+import { fieldsOf, Ref, Value } from "./binder";
+import { Param, Sym } from "./declarations";
+import { insideOpaque, Line, rowOf, Token } from "./lexer";
+import { Project } from "./project";
+import { show, strip, Type } from "./types";
+
+export type ItemKind = Sym["kind"] | "keyword" | "type";
+
+export interface Item {
+  label: string;
+  kind: ItemKind;
+  detail?: string;
+  doc?: string;
+  /** Lower comes first. */
+  rank: number;
+  /** Completing it should open a bracket. */
+  call?: boolean;
+}
+
+export function describe(sym: Sym, type?: Type): string {
+  const typed = (t: Type | undefined) => (t ? ` ${show(t)}` : "");
+  switch (sym.kind) {
+    case "function":
+      return `${sym.isPrivate ? "private " : ""}${sym.extern ? "extern " : ""}func ${signature(sym)}`;
+    case "struct":
+      return [`struct ${generic(sym)}:`, ...sym.children!.map((f) => `    ${f.name}${typed(f.type)}${f.value ? ` = ${f.value}` : ""}`)].join("\n");
+    case "enum":
+      return [`enum ${generic(sym)}:`, ...sym.children!.map((m) => `    ${member(m)}`)].join("\n");
+    case "member":
+      return `${sym.parent!.name}.${member(sym)}`;
+    case "constant":
+      return `const ${sym.name}${typed(type ?? sym.type)}${sym.value ? ` = ${sym.value}` : ""}`;
+    case "error":
+      return `error.${sym.name}`;
+    case "field":
+      return `${sym.parent!.name}.${sym.name}${typed(type ?? sym.type)}`;
+    case "module":
+      return `module ${sym.name}`;
+    case "builtin":
+      return sym.usage!.map((u) => u + (sym.returns && sym.returns !== "unknown" ? `  →  ${sym.returns}` : "")).join("\n");
+    case "typeParameter":
+      return `${sym.name} (type parameter)`;
+    default:
+      return `${sym.name}${typed(type ?? sym.type)}`;
+  }
+}
+
+function generic(sym: Sym): string {
+  return sym.name + (sym.typeParams?.length ? `[${sym.typeParams.join(", ")}]` : "");
+}
+
+function member(m: Sym): string {
+  return m.name + (m.params ? `(${m.params.map(param).join(", ")})` : "") + (m.value ? ` = ${m.value}` : "");
+}
+
+function param(p: Param): string {
+  return `${p.name}${p.type ? ` ${p.ref ? "&" : ""}${show(p.type)}` : ""}`;
+}
+
+function returnType(sym: Sym): string {
+  const r = sym.ret ? show(sym.ret) : "void";
+  return r === "void" ? "" : ` ${r}`;
+}
+
+function signature(sym: Sym): string {
+  return `${generic(sym)}(${sym.params!.map(param).join(", ")})${returnType(sym)}`;
+}
+
+const docText = (sym: Sym) => sym.doc.join("  \n") || undefined;
+
+/** The logical line at an offset, and how many of its tokens begin before it. */
+function lineAt(lines: Line[], offset: number): { line: Line; count: number } | undefined {
+  let line: Line | undefined;
+  for (const l of lines) {
+    if (l.start >= offset) {
+      break;
+    }
+    line = l;
+  }
+  return line && { line, count: line.tokens.filter((t) => t.start < offset).length };
+}
+
+// ---------------------------------------------------------------- completion
+
+export function complete(project: Project, file: string, offset: number): Item[] {
+  const b = project.binding(file);
+  if (!b) {
+    return [];
+  }
+  const { lexed } = b.decls;
+  if (insideOpaque(lexed, offset)) {
+    return [];
+  }
+  const at = lineAt(lexed.lines, offset);
+  const sameRow = at && rowOf(lexed, offset) === rowOf(lexed, at.line.tokens[Math.max(0, at.count - 1)].start);
+  const before = at ? at.line.tokens.slice(0, at.count) : [];
+  const last = before[before.length - 1];
+  const prefix = last && last.end >= offset ? last : undefined;
+  if (prefix && (prefix.kind === "number" || prefix.kind === "float")) {
+    return [];
+  }
+  const typed = prefix?.kind === "ident" ? before.slice(0, -1) : before;
+  const prev = typed[typed.length - 1];
+  if (prev?.text === "." && prev.kind === "op") {
+    return afterDot(project, file, b.receivers.get(prev.start));
+  }
+  if (sameRow && typed[0]?.text === "import") {
+    return typed.length === 1 ? project.importable(file).map((label) => ({ label, kind: "module", rank: 0 })) : [];
+  }
+  if (sameRow && prev?.kind === "ident" && ["func", "struct", "cstruct", "enum", "const", "as"].includes(prev.text)) {
+    return []; // a new name
+  }
+  return names(project, file, offset);
+}
+
+function afterDot(project: Project, file: string, v: Value | undefined): Item[] {
+  if (!v) {
+    return [];
+  }
+  if (v.sym?.kind === "module") {
+    return v.sym.target ? project.exports(v.sym.target).map((s) => item(s, 0)) : [];
+  }
+  if (v.sym?.kind === "enum") {
+    return v.sym.children!.map((m) => item(m, 0));
+  }
+  const type = strip(v.type);
+  if (!type || v.sym) {
+    return [];
+  }
+  if (type.k === "name" && type.name === "error" && !type.file) {
+    const seen = new Set<string>();
+    return project.errorsOf(file).filter((e) => !seen.has(e.name) && seen.add(e.name)).map((e) => item(e, 0));
+  }
+  const fields = fieldsOf(project, type).map(
+    (f): Item => ({ label: f.name, kind: "field", detail: f.type && show(f.type), doc: f.sym && docText(f.sym), rank: 0 })
+  );
+  return [...fields, ...callableOn(project, file, type)];
+}
+
+/** `value.fn(...)` is `fn(value, ...)`: what takes such a value first. */
+function callableOn(project: Project, file: string, type: Type): Item[] {
+  if (type.k !== "name") {
+    return [];
+  }
+  const own = visible(project, file).filter((s) => {
+    const first = s.kind === "function" ? strip(s.params![0]?.type) : undefined;
+    return (
+      first?.k === "name" &&
+      (s.typeParams?.includes(first.name) ||
+        (first.name === type.name && (type.file ? project.typeSymbol(first) === project.typeSymbol(type) : !project.typeSymbol(first))))
+    );
+  });
+  const takes: Record<string, string[]> = {
+    text: ["str"],
+    strings: ["list"],
+    list: ["list"],
+    map: ["map"],
+    slice: ["slice"],
+    collection: ["str", "list", "map", "array", "slice"],
+  };
+  const builtins = project.info.builtins.filter((f) =>
+    f.usage.split(/\s+or\s+/).some((u) => takes[/\(\s*(\w+)/.exec(u)?.[1] ?? ""]?.includes(type.name))
+  );
+  return [...own.map((s) => item(s, 1)), ...builtins.map((f) => item(project.builtin(f.name)!, 2))];
+}
+
+function item(sym: Sym, rank: number): Item {
+  const call = sym.kind === "function" || sym.kind === "builtin" || (sym.kind === "member" && !!sym.params);
+  let detail: string | undefined;
+  switch (sym.kind) {
+    case "function":
+      detail = signature(sym);
+      break;
+    case "member":
+      detail = `${sym.parent!.name}.${member(sym)}`;
+      break;
+    case "builtin":
+      detail = sym.usage![0];
+      break;
+    case "struct":
+    case "enum":
+      detail = `${sym.kind} ${generic(sym)}`;
+      break;
+    case "error":
+      break;
+    default:
+      detail = sym.type && show(sym.type);
+  }
+  return { label: sym.name, kind: sym.kind, detail, doc: docText(sym), rank, call };
+}
+
+/** Top-level names a file can use without a qualifier. */
+function visible(project: Project, file: string): Sym[] {
+  const decls = project.decls(file);
+  const out = new Map<string, Sym>();
+  for (const s of decls?.symbols ?? []) {
+    if (s.kind !== "error") {
+      out.set(s.name, s);
+    }
+  }
+  for (const i of decls?.imports ?? []) {
+    const target = project.importedFile(file, i);
+    for (const s of target ? project.exports(target) : []) {
+      if (!out.has(s.name)) {
+        out.set(s.name, s);
+      }
+    }
+  }
+  return [...out.values()];
+}
+
+function names(project: Project, file: string, offset: number): Item[] {
+  const b = project.binding(file)!;
+  const { lexed, imports, bodies } = b.decls;
+  const items = new Map<string, Item>();
+  const add = (i: Item) => {
+    if (!items.has(i.label)) {
+      items.set(i.label, i);
+    }
+  };
+  const rowText = lexed.text.slice(lexed.rowStarts[rowOf(lexed, offset)], offset);
+  const body = bodies.find((f) => f.start <= offset && offset <= f.end);
+  // Column 0 below a function is outside it.
+  if (body && (/^\s/.test(rowText) || rowOf(lexed, offset) === rowOf(lexed, body.start))) {
+    for (const l of b.locals) {
+      if (l.start < offset && l.end !== offset && l.scope && l.scope.start <= offset && offset <= l.scope.end) {
+        add(item(l, 0));
+      }
+    }
+  }
+  for (const i of imports) {
+    add({ label: i.name, kind: "module", rank: 1 });
+  }
+  const own = new Set(b.decls.symbols);
+  for (const s of visible(project, file)) {
+    if (s.end !== offset || s.file !== file) {
+      add(item(s, own.has(s) ? 1 : 3));
+    }
+  }
+  for (const k of project.info.constants) {
+    add({ label: k.word, kind: "constant", detail: k.type, doc: k.description, rank: 2 });
+  }
+  add({ label: "error", kind: "keyword", doc: "An error value: `error.Name`", rank: 2 });
+  for (const k of project.info.keywords) {
+    if (k.word !== "_") {
+      add({ label: k.word, kind: "keyword", doc: k.description, rank: 2 });
+    }
+  }
+  for (const t of project.info.types) {
+    add({ label: t.word, kind: "type", doc: t.description, rank: 2 });
+  }
+  for (const f of project.info.builtins) {
+    add(item(project.builtin(f.name)!, 2));
+  }
+  return [...items.values()];
+}
+
+// ------------------------------------------------------------ signature help
+
+export interface Signature {
+  label: string;
+  /** Offsets in the label. */
+  params: [number, number][];
+  doc?: string;
+  variadic?: boolean;
+}
+
+export interface SignatureHelp {
+  signatures: Signature[];
+  active: number;
+  activeParam: number;
+}
+
+function build(head: string, params: string[], tail: string, doc?: string): Signature {
+  let label = `${head}(`;
+  const spans: [number, number][] = [];
+  params.forEach((p, i) => {
+    label += i ? ", " : "";
+    spans.push([label.length, label.length + p.length]);
+    label += p;
+  });
+  return { label: `${label})${tail}`, params: spans, doc };
+}
+
+function usageSignature(usage: string, returns: string | null | undefined, doc?: string): Signature | undefined {
+  const open = usage.indexOf("(");
+  const close = usage.lastIndexOf(")");
+  if (open < 0 || close < open) {
+    return undefined;
+  }
+  const params: [number, number][] = [];
+  let start = open + 1;
+  for (let i = start; i <= close; i++) {
+    if (i === close || usage[i] === ",") {
+      const text = usage.slice(start, i);
+      const lead = text.length - text.trimStart().length;
+      const trail = /\[?$/.exec(text.trimEnd())![0].length;
+      if (text.trim()) {
+        params.push([start + lead, start + lead + text.trim().length - trail]);
+      }
+      start = i + 1;
+    }
+  }
+  const label = usage.slice(0, close + 1) + (returns && returns !== "unknown" ? ` ${returns}` : "");
+  return { label, params, doc, variadic: usage.includes("...") };
+}
+
+export function signatureHelp(project: Project, file: string, offset: number): SignatureHelp | undefined {
+  const b = project.binding(file);
+  const at = b && lineAt(b.decls.lexed.lines, offset);
+  if (!b || !at || insideOpaque(b.decls.lexed, offset) === "comment") {
+    return undefined;
+  }
+  const open: { index: number; commas: number }[] = [];
+  const { tokens } = at.line;
+  for (let i = 0; i < at.count; i++) {
+    const t = tokens[i];
+    if (t.kind !== "op") {
+      continue;
+    }
+    if (t.text === "(" || t.text === "[" || t.text === "{") {
+      open.push({ index: i, commas: 0 });
+    } else if (t.text === ")" || t.text === "]" || t.text === "}") {
+      open.pop();
+    } else if (t.text === "," && open.length) {
+      open[open.length - 1].commas++;
+    }
+  }
+  for (let k = open.length - 1; k >= 0; k--) {
+    const { index, commas } = open[k];
+    if (tokens[index].text !== "(") {
+      continue;
+    }
+    let n = index - 1;
+    if (tokens[n]?.text === "]") {
+      // explicit type arguments: box[i64](
+      for (let depth = 0; n >= 0; n--) {
+        depth += tokens[n].text === "]" ? 1 : tokens[n].text === "[" ? -1 : 0;
+        if (depth === 0) {
+          n--;
+          break;
+        }
+      }
+    }
+    const name = tokens[n];
+    const ref = name?.kind === "ident" ? b.refs.get(name.start) : undefined;
+    if (!ref || ref.sym.start === name.start) {
+      continue; // a plain bracket, or the definition itself
+    }
+    const signatures = signaturesOf(ref);
+    if (!signatures.length) {
+      continue;
+    }
+    const dot = tokens[n - 1]?.text === "." ? b.receivers.get(tokens[n - 1].start) : undefined;
+    const viaValue = dot && !dot.sym && (ref.sym.kind === "function" || ref.sym.kind === "builtin");
+    let activeParam = commas + (viaValue ? 1 : 0);
+    const named = namedArgument(tokens, index, at.count);
+    if (named && ref.sym.children) {
+      const i = ref.sym.children.findIndex((f) => f.name === named);
+      activeParam = i >= 0 ? i : activeParam;
+    }
+    let active = signatures.findIndex((s) => s.params.length > activeParam);
+    if (active < 0) {
+      active = signatures.length - 1;
+    }
+    if (signatures[active].variadic) {
+      activeParam = Math.min(activeParam, signatures[active].params.length - 1);
+    }
+    return { signatures, active, activeParam };
+  }
+  return undefined;
+}
+
+/** `y` in `point(x = 1, y = |`. */
+function namedArgument(tokens: Token[], open: number, count: number): string | undefined {
+  let start = open + 1;
+  let depth = 0;
+  for (let i = open + 1; i < count; i++) {
+    const { text, kind } = tokens[i];
+    if (kind !== "op") {
+      continue;
+    }
+    depth += "([{".includes(text) ? 1 : ")]}".includes(text) ? -1 : 0;
+    if (text === "," && depth === 0) {
+      start = i + 1;
+    }
+  }
+  return start + 1 < count && tokens[start].kind === "ident" && tokens[start + 1].text === "=" ? tokens[start].text : undefined;
+}
+
+function signaturesOf(ref: Ref): Signature[] {
+  const { sym } = ref;
+  const doc = docText(sym);
+  switch (sym.kind) {
+    case "function":
+      return [build(generic(sym), sym.params!.map(param), returnType(sym), doc)];
+    case "struct":
+      return [
+        build(generic(sym), sym.children!.map((f) => `${f.name}${f.type ? ` ${show(f.type)}` : ""}${f.value ? ` = ${f.value}` : ""}`), "", doc),
+      ];
+    case "member":
+      return sym.params ? [build(`${sym.parent!.name}.${sym.name}`, sym.params.map(param), "", doc)] : [];
+    case "enum":
+      return [build(sym.name, ["number i64"], ` (${sym.name}, error?)`, doc)];
+    case "builtin":
+      return sym.usage!.flatMap((u) => usageSignature(u, sym.returns, doc) ?? []);
+    default: {
+      const t = strip(ref.type ?? sym.type);
+      return t?.k === "func" ? [build(sym.name, t.params.map(show), show(t.ret) === "void" ? "" : ` ${show(t.ret)}`, doc)] : [];
+    }
+  }
+}
+
+// ---------------------------------------------------------- hover, definition
+
+export interface Hover {
+  code: string;
+  doc?: string;
+  start: number;
+  end: number;
+}
+
+export function refAt(project: Project, file: string, offset: number): Ref | undefined {
+  const b = project.binding(file);
+  for (const r of b?.refs.values() ?? []) {
+    if (r.start <= offset && offset <= r.end) {
+      // `a.b`: between two names the one that starts here wins.
+      return b!.refs.get(offset) ?? r;
+    }
+  }
+  return undefined;
+}
+
+export function hover(project: Project, file: string, offset: number): Hover | undefined {
+  const b = project.binding(file);
+  if (!b) {
+    return undefined;
+  }
+  const ref = refAt(project, file, offset);
+  if (ref) {
+    const doc = ref.sym.kind === "module" && ref.sym.target ? moduleDoc(project, ref.sym.target) : docText(ref.sym);
+    return { code: describe(ref.sym, ref.type), doc, start: ref.start, end: ref.end };
+  }
+  const at = lineAt(b.decls.lexed.lines, offset + 1);
+  const t = at?.line.tokens.find((k) => k.kind === "ident" && k.start <= offset && offset <= k.end);
+  if (!t || at?.line.tokens[at.line.tokens.indexOf(t) - 1]?.text === ".") {
+    return undefined;
+  }
+  const { info } = project;
+  const word =
+    info.types.find((w) => w.word === t.text) ?? info.constants.find((w) => w.word === t.text) ?? info.keywords.find((w) => w.word === t.text);
+  return word && { code: word.word, doc: word.description, start: t.start, end: t.end };
+}
+
+/** The names a module offers: the most useful thing to say about it. */
+function moduleDoc(project: Project, target: string): string | undefined {
+  const names = project.exports(target).map((s) => `\`${s.name}\``);
+  return names.length ? names.join(", ") : undefined;
+}
+
+export interface Place {
+  file: string;
+  start: number;
+  end: number;
+}
+
+export function definition(project: Project, file: string, offset: number): Place | undefined {
+  const sym = refAt(project, file, offset)?.sym;
+  if (!sym) {
+    return undefined;
+  }
+  if (sym.kind === "module") {
+    return sym.target && !project.isStub(sym.target) ? { file: sym.target, start: 0, end: 0 } : undefined;
+  }
+  return sym.start >= 0 && !project.isStub(sym.file) ? { file: sym.file, start: sym.start, end: sym.end } : undefined;
+}

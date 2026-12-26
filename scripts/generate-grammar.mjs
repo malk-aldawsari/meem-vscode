@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Regenerates syntaxes/meem.tmLanguage.json and the comment markers of
-// language-configuration.json from the compiler's own description of the
+// Regenerates syntaxes/meem.tmLanguage.json, the comment markers of
+// language-configuration.json, and data/language.json (what completion and
+// hover know when no compiler is installed) from the compiler's own description of the
 // language (`meem --list-keywords --json`). Do not edit the grammar by hand.
 //
 // Usage:
@@ -10,7 +11,7 @@
 //   node scripts/generate-grammar.mjs --from-json language.json   # saved output
 
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -23,12 +24,19 @@ function run(meem, ...a) {
 
 let lang;
 let compilerVersion = "unknown";
+let modules;
 if (args[0] === "--from-json") {
   lang = JSON.parse(readFileSync(args[1], "utf8"));
 } else {
   const meem = args[0] || process.env.MEEM || "meem";
   lang = JSON.parse(run(meem, "--list-keywords", "--json"));
   compilerVersion = JSON.parse(run(meem, "--version", "--json")).version;
+  modules = {};
+  for (const m of JSON.parse(run(meem, "--list-modules", "--json")).modules.filter((m) => m.origin === "standard")) {
+    const { module, functions, structs, constants } = JSON.parse(run(meem, "--list-module", m.name, "--json"));
+    // No file paths: they belong to the machine this ran on.
+    modules[module] = { module, functions, structs, constants };
+  }
 }
 
 if (lang.contract !== 2 && lang.contract !== 3) {
@@ -207,6 +215,13 @@ const configPath = join(root, "language-configuration.json");
 const config = JSON.parse(readFileSync(configPath, "utf8"));
 config.comments = { lineComment, blockComment: [block.open, block.close] };
 writeFileSync(configPath, JSON.stringify(config, null, 2) + "\n");
+
+if (modules) {
+  mkdirSync(join(root, "data"), { recursive: true });
+  const { keywords, types, constants, extern_types, builtins } = lang;
+  const data = { compiler: compilerVersion, keywords, types, constants, extern_types, builtins, modules };
+  writeFileSync(join(root, "data", "language.json"), JSON.stringify(data, null, 1) + "\n");
+}
 
 console.log(
   `grammar written: ${kw.length} keywords, ${typeWords.length} types, ${constantWords.length} constants, ` +

@@ -1,0 +1,3287 @@
+{
+ "compiler": "0.20.1",
+ "keywords": [
+  {
+   "word": "if",
+   "aliases": [],
+   "kind": "control",
+   "role": "if",
+   "description": "a condition:  if condition:",
+   "opens_block": true,
+   "contextual": false
+  },
+  {
+   "word": "elif",
+   "aliases": [],
+   "kind": "control",
+   "role": "else_if",
+   "description": "an alternative condition:  elif condition:",
+   "opens_block": true,
+   "contextual": false
+  },
+  {
+   "word": "else",
+   "aliases": [],
+   "kind": "control",
+   "role": "else",
+   "description": "the branch taken when the condition fails:  else:",
+   "opens_block": true,
+   "contextual": false
+  },
+  {
+   "word": "match",
+   "aliases": [],
+   "kind": "control",
+   "role": "switch",
+   "description": "match a value:  match expression:",
+   "opens_block": true,
+   "contextual": false
+  },
+  {
+   "word": "case",
+   "aliases": [],
+   "kind": "control",
+   "role": "case",
+   "description": "a branch inside match:  case value:   or   case value or value:   or   case _:",
+   "opens_block": true,
+   "contextual": false
+  },
+  {
+   "word": "_",
+   "aliases": [],
+   "kind": "control",
+   "role": "default_case",
+   "description": "the default branch in match:  case _:",
+   "opens_block": false,
+   "contextual": false
+  },
+  {
+   "word": "loop",
+   "aliases": [],
+   "kind": "loop",
+   "role": "loop",
+   "description": "the only loop, in three forms:  loop item in items:   loop condition:   loop:  (no end)",
+   "opens_block": true,
+   "contextual": false
+  },
+  {
+   "word": "in",
+   "aliases": [],
+   "kind": "loop",
+   "role": "loop_in",
+   "description": "separates the loop variable from the items:  loop item in items:",
+   "opens_block": false,
+   "contextual": false
+  },
+  {
+   "word": "stop",
+   "aliases": [],
+   "kind": "jump",
+   "role": "break",
+   "description": "leave the current loop",
+   "opens_block": false,
+   "contextual": false
+  },
+  {
+   "word": "skip",
+   "aliases": [],
+   "kind": "jump",
+   "role": "continue",
+   "description": "go on to the loop's next turn",
+   "opens_block": false,
+   "contextual": false
+  },
+  {
+   "word": "return",
+   "aliases": [],
+   "kind": "jump",
+   "role": "return",
+   "description": "return a value from the function:  return value",
+   "opens_block": false,
+   "contextual": false
+  },
+  {
+   "word": "closure",
+   "aliases": [],
+   "kind": "jump",
+   "role": "defer",
+   "description": "defer a call or an assignment to the exit of the block (its end, or return or stop or skip):  closure free(p)",
+   "opens_block": false,
+   "contextual": false
+  },
+  {
+   "word": "error",
+   "aliases": [],
+   "kind": "declaration",
+   "role": "error_value",
+   "description": "an error value:  error.NotFound  (and 'error?' as the last return type of a function that may fail:  func f() (i64, error?))",
+   "opens_block": false,
+   "contextual": false
+  },
+  {
+   "word": "from",
+   "aliases": [],
+   "kind": "control",
+   "role": "error_cause",
+   "description": "the error's cause (since 0.11.0):  return error.name from e   (the earlier error is kept and printed after it)",
+   "opens_block": false,
+   "contextual": false
+  },
+  {
+   "word": "with",
+   "aliases": [],
+   "kind": "control",
+   "role": "error_message",
+   "description": "the error's message (since 0.11.0):  return error.name with \"detail\", value   (the values are print's arguments)",
+   "opens_block": false,
+   "contextual": false
+  },
+  {
+   "word": "enum",
+   "aliases": [],
+   "kind": "definition",
+   "role": "enum_definition",
+   "description": "define an enum:  enum Color:  then one member per line; the value is Color.red",
+   "opens_block": true,
+   "contextual": false
+  },
+  {
+   "word": "errors",
+   "aliases": [],
+   "kind": "declaration",
+   "role": "error_set",
+   "description": "define the program's errors:  errors:  then one error name per line",
+   "opens_block": true,
+   "contextual": false
+  },
+  {
+   "word": "unchecked",
+   "aliases": [],
+   "kind": "control",
+   "role": "unchecked",
+   "description": "inside danger: indexing with no bounds check, and a numeric conversion that truncates with no range check:  unchecked a[i], unchecked u8(x)",
+   "opens_block": false,
+   "contextual": true
+  },
+  {
+   "word": "no_default",
+   "aliases": [],
+   "kind": "declaration",
+   "role": "no_default",
+   "description": "a header at the top of the unit: every allocation in it names its allocator (no default, no omitted allocator argument, no + on two non-constant strings, and no [...] or {} except inside list_of and copy with an allocator)",
+   "opens_block": false,
+   "contextual": true
+  },
+  {
+   "word": "danger",
+   "aliases": [],
+   "kind": "definition",
+   "role": "unsafe",
+   "description": "the low-level region:  danger:  then a block, or  danger func name(...) type:",
+   "opens_block": true,
+   "contextual": false
+  },
+  {
+   "word": "func",
+   "aliases": [],
+   "kind": "definition",
+   "role": "function_definition",
+   "description": "define a function:  func name(parameter type, ...) return_type:",
+   "opens_block": true,
+   "contextual": false
+  },
+  {
+   "word": "struct",
+   "aliases": [],
+   "kind": "definition",
+   "role": "struct_definition",
+   "description": "define a struct:  struct Name:  then one field per line:  field_name type [= default value]",
+   "opens_block": true,
+   "contextual": false
+  },
+  {
+   "word": "cstruct",
+   "aliases": [],
+   "kind": "definition",
+   "role": "c_struct_definition",
+   "description": "a struct with C layout (field order and the platform's alignment) whose fields are C types, and whose pointer is passed to extern:  cstruct Name:   and with no padding:  cstruct packed Name:",
+   "opens_block": true,
+   "contextual": true
+  },
+  {
+   "word": "packed",
+   "aliases": [],
+   "kind": "declaration",
+   "role": "packed_modifier",
+   "description": "after cstruct: a struct with no padding between the fields:  cstruct packed Name:",
+   "opens_block": false,
+   "contextual": true
+  },
+  {
+   "word": "const",
+   "aliases": [],
+   "kind": "declaration",
+   "role": "constant_declaration",
+   "description": "define a constant that never changes:  const name = value",
+   "opens_block": false,
+   "contextual": false
+  },
+  {
+   "word": "import",
+   "aliases": [],
+   "kind": "declaration",
+   "role": "import",
+   "description": "import a module or a file:  import math   or   import \"tools/text\"   (at the top of the file)",
+   "opens_block": false,
+   "contextual": false
+  },
+  {
+   "word": "as",
+   "aliases": [],
+   "kind": "declaration",
+   "role": "alias",
+   "description": "a qualified name for the imported module:  import library as lib   then   lib.function(...); and the function's name in C after an extern declaration",
+   "opens_block": false,
+   "contextual": true
+  },
+  {
+   "word": "extern",
+   "aliases": [],
+   "kind": "definition",
+   "role": "extern_declaration",
+   "description": "declare a function from a C library:  extern \"m\" func sqrt(x f64) f64 as \"sqrt\"   (with no body)",
+   "opens_block": false,
+   "contextual": false
+  },
+  {
+   "word": "private",
+   "aliases": [],
+   "kind": "declaration",
+   "role": "private_modifier",
+   "description": "before a function, a struct or a const: whoever imports the file does not see it:  private func helper(...)",
+   "opens_block": false,
+   "contextual": false
+  },
+  {
+   "word": "and",
+   "aliases": [],
+   "kind": "logic",
+   "role": "and",
+   "description": "true when both sides hold (the right side is not evaluated if the left is false)",
+   "opens_block": false,
+   "contextual": false
+  },
+  {
+   "word": "or",
+   "aliases": [],
+   "kind": "logic",
+   "role": "or",
+   "description": "true when either side holds (the right side is not evaluated if the left is true)",
+   "opens_block": false,
+   "contextual": false
+  }
+ ],
+ "types": [
+  {
+   "word": "str",
+   "description": "text between double quotes"
+  },
+  {
+   "word": "char",
+   "description": "a single character between single quotes"
+  },
+  {
+   "word": "i8",
+   "description": "a signed 8-bit integer (-128 to 127)"
+  },
+  {
+   "word": "i16",
+   "description": "a signed 16-bit integer"
+  },
+  {
+   "word": "i32",
+   "description": "a signed 32-bit integer (int in C)"
+  },
+  {
+   "word": "i64",
+   "description": "a signed 64-bit integer (the type of an integer literal, and of lengths and indexes)"
+  },
+  {
+   "word": "u8",
+   "description": "an unsigned 8-bit integer (0 to 255), also named byte"
+  },
+  {
+   "word": "u16",
+   "description": "an unsigned 16-bit integer"
+  },
+  {
+   "word": "u32",
+   "description": "an unsigned 32-bit integer"
+  },
+  {
+   "word": "u64",
+   "description": "an unsigned 64-bit integer (size_t in C)"
+  },
+  {
+   "word": "f32",
+   "description": "a 32-bit fraction (float)"
+  },
+  {
+   "word": "f64",
+   "description": "a 64-bit fraction (double; the type of a fraction literal)"
+  },
+  {
+   "word": "bool",
+   "description": "true or false"
+  },
+  {
+   "word": "void",
+   "description": "the return type of a function that returns no value"
+  },
+  {
+   "word": "nil",
+   "description": "the type of the value nil"
+  },
+  {
+   "word": "map",
+   "description": "a map {key: value}"
+  },
+  {
+   "word": "list",
+   "description": "a list [items] that can grow"
+  },
+  {
+   "word": "array",
+   "description": "a fixed-size array, copied on assignment:  name array[item_type, size] = [items]"
+  },
+  {
+   "word": "pointer",
+   "description": "a pointer to a slot on the heap, made with new(value) and freed with free(p) by hand; what is in it is read with deref(p), and its value is nil when it points at nothing:  name pointer[pointee_type] = new(value)"
+  },
+  {
+   "word": "raw_pointer",
+   "description": "a pointer from the C library (void *): it is stored, passed and compared with nil, and never dereferenced or freed with free"
+  },
+  {
+   "word": "allocator",
+   "description": "a memory allocator passed explicitly to whatever allocates (since 0.7.0): system, default, arena(parent), tracker(parent); an allocator parameter in last place may be left out and the default is passed"
+  },
+  {
+   "word": "slice",
+   "description": "a pointer and a length over a block it does not own (from alloc or chunk or raw_slice): indexing it is bounds-checked, and len(s) is how many items it holds:  s = alloc(byte, 16)"
+  },
+  {
+   "word": "error",
+   "description": "an error value by its name (error.NotFound, or a name from errors:): compared with == and printed by name; and it is the  err  of  value, err = f()"
+  }
+ ],
+ "constants": [
+  {
+   "word": "true",
+   "type": "bool",
+   "description": "the true boolean value"
+  },
+  {
+   "word": "false",
+   "type": "bool",
+   "description": "the false boolean value"
+  },
+  {
+   "word": "nil",
+   "type": "nil",
+   "description": "the absence of a value"
+  },
+  {
+   "word": "system",
+   "type": "allocator",
+   "description": "the system allocator (malloc/free) — since 0.7.0"
+  },
+  {
+   "word": "default",
+   "type": "allocator",
+   "description": "the program's default allocator: system, with a tracker around it in a direct run (since 0.10.0) and with --debug — since 0.7.0"
+  }
+ ],
+ "extern_types": [
+  {
+   "word": "bool",
+   "c_type": "bool"
+  },
+  {
+   "word": "char",
+   "c_type": "uint32_t (a code point)"
+  },
+  {
+   "word": "str",
+   "c_type": "const char * (UTF-8, copied on return; never NULL)"
+  },
+  {
+   "word": "str?",
+   "c_type": "const char * accepting NULL (nil)"
+  },
+  {
+   "word": "owned_str",
+   "c_type": "char * copied and then freed with free (on return)"
+  },
+  {
+   "word": "raw_pointer",
+   "c_type": "void *"
+  },
+  {
+   "word": "c_str",
+   "c_type": "char * ending in a zero, passed as it is (no copy)"
+  },
+  {
+   "word": "void",
+   "c_type": "void (on return)"
+  },
+  {
+   "word": "i8",
+   "c_type": "int8_t"
+  },
+  {
+   "word": "i16",
+   "c_type": "int16_t"
+  },
+  {
+   "word": "i32",
+   "c_type": "int32_t (int)"
+  },
+  {
+   "word": "i64",
+   "c_type": "int64_t (long on Linux x86-64 only; long on Windows is 4 bytes: i32)"
+  },
+  {
+   "word": "u8",
+   "c_type": "uint8_t"
+  },
+  {
+   "word": "u16",
+   "c_type": "uint16_t"
+  },
+  {
+   "word": "u32",
+   "c_type": "uint32_t"
+  },
+  {
+   "word": "u64",
+   "c_type": "uint64_t (size_t)"
+  },
+  {
+   "word": "f32",
+   "c_type": "float"
+  },
+  {
+   "word": "f64",
+   "c_type": "double"
+  },
+  {
+   "word": "byte",
+   "c_type": "uint8_t"
+  }
+ ],
+ "builtins": [
+  {
+   "name": "print",
+   "aliases": [],
+   "usage": "print(value, value, ...)",
+   "summary": "prints the values one after another with no separator, then a newline",
+   "min_args": 0,
+   "max_args": null,
+   "returns": null,
+   "reserved": true,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "len",
+   "aliases": [],
+   "usage": "len(collection)",
+   "summary": "how many items a list, an array or a map holds, or how many characters a str holds",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "i64",
+   "reserved": true,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "append",
+   "aliases": [],
+   "usage": "append(list, value)",
+   "summary": "appends a value to the end of the list",
+   "min_args": 2,
+   "max_args": 2,
+   "returns": null,
+   "reserved": true,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "read_line",
+   "aliases": [
+    "read_line"
+   ],
+   "usage": "read_line()   or   read_line(\"message\", value, ...)",
+   "summary": "reads a line from the user's input (after showing an optional message); nil at the end of the input (str? since 0.11.0, it used to be an empty string indistinguishable from an empty line)",
+   "min_args": 0,
+   "max_args": null,
+   "returns": "str?",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "parse",
+   "aliases": [],
+   "usage": "parse(text, type)",
+   "summary": "reads the text as a number of the written type (i64, u8, f64...): !type, with error.InvalidFormat for text that is not a number, and error.OutOfRange for a number that does not fit in it",
+   "min_args": 2,
+   "max_args": 2,
+   "returns": "unknown",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": [
+    1
+   ]
+  },
+  {
+   "name": "wrapping_add",
+   "aliases": [],
+   "usage": "wrapping_add(a, b)",
+   "summary": "adds two integers with defined wrapping on overflow (two's complement at their type's width), with no runtime error",
+   "min_args": 2,
+   "max_args": 2,
+   "returns": "unknown",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "wrapping_sub",
+   "aliases": [],
+   "usage": "wrapping_sub(a, b)",
+   "summary": "subtracts two integers with defined wrapping on overflow (two's complement at their type's width), with no runtime error",
+   "min_args": 2,
+   "max_args": 2,
+   "returns": "unknown",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "wrapping_mul",
+   "aliases": [],
+   "usage": "wrapping_mul(a, b)",
+   "summary": "multiplies two integers with defined wrapping on overflow (two's complement at their type's width), with no runtime error",
+   "min_args": 2,
+   "max_args": 2,
+   "returns": "unknown",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "wrapping",
+   "aliases": [],
+   "usage": "wrapping(value, type)",
+   "summary": "the value in the written integer type by cutting its bits (defined wrapping): wrapping(300, byte) is 44",
+   "min_args": 2,
+   "max_args": 2,
+   "returns": "unknown",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": [
+    1
+   ]
+  },
+  {
+   "name": "str",
+   "aliases": [],
+   "usage": "str(value[, allocator])",
+   "summary": "turns one single value (i64 and its siblings, f64, bool, char, nil) into text; a str stays as it is",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "str",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "remove",
+   "aliases": [],
+   "usage": "remove(map, key)   or   remove(list, index)",
+   "summary": "removes a key from the map and returns its value (since 0.13.0; a runtime error when it is not there, and the value is yours: free it if it is a string or a container you do not need), or the item at that index from the list (outside it is a runtime error)",
+   "min_args": 2,
+   "max_args": 2,
+   "returns": "the map's value type",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "copy",
+   "aliases": [],
+   "usage": "copy(value[, allocator])",
+   "summary": "an independent deep copy of a list, a map, a struct or an array (with every container inside it), or a copy of a str (since 0.13.0), from the allocator if passed and otherwise from the default; strings inside containers are shared, not copied",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "the same type as the argument",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "list_of",
+   "aliases": [],
+   "usage": "list_of(list, allocator)",
+   "summary": "a new list from the allocator with the same items as the list (a one-level copy: the containers and strings in it are shared); it grows from its allocator and is freed with free (0.7.0)",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "the same list type",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "panic",
+   "aliases": [],
+   "usage": "panic(message)",
+   "summary": "ends the program with a runtime error (exit code 3) and its message: for a programmer's mistake that cannot be carried on from",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": null,
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "new",
+   "aliases": [],
+   "usage": "new(value[, allocator])",
+   "summary": "allocates a new slot on the heap holding the value and returns a pointer to it (from the allocator if passed, otherwise from the default)",
+   "min_args": 1,
+   "max_args": 2,
+   "returns": "pointer[the value's type]",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "deref",
+   "aliases": [],
+   "usage": "deref(pointer)",
+   "summary": "the slot the pointer points at: it is read and assigned to (deref(p) = value)",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "the pointee's type",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "free",
+   "aliases": [],
+   "usage": "free(pointer[, allocator])",
+   "summary": "frees the slot the pointer points at and makes the pointer nil (with the allocator that allocated it; if left out, the default)",
+   "min_args": 1,
+   "max_args": 2,
+   "returns": null,
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "split",
+   "aliases": [],
+   "usage": "split(text, separator[, allocator])",
+   "summary": "splits the text at every occurrence of the separator into a list of strings",
+   "min_args": 2,
+   "max_args": 2,
+   "returns": "list[str]",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "join",
+   "aliases": [],
+   "usage": "join(strings, separator[, allocator])",
+   "summary": "joins a list of strings into one string with the separator between them",
+   "min_args": 2,
+   "max_args": 2,
+   "returns": "str",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "replace",
+   "aliases": [],
+   "usage": "replace(text, old, new[, allocator])",
+   "summary": "replaces every occurrence of the old text with the new one",
+   "min_args": 3,
+   "max_args": 3,
+   "returns": "str",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "upper",
+   "aliases": [],
+   "usage": "upper(text[, allocator])",
+   "summary": "turns Latin letters into upper case",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "str",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "lower",
+   "aliases": [],
+   "usage": "lower(text[, allocator])",
+   "summary": "turns Latin letters into lower case",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "str",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "concat",
+   "aliases": [],
+   "usage": "concat(part, part, ..., allocator)",
+   "summary": "builds a new string from single values (strings, integers, fractions, booleans and characters) as '+' joins them, from the allocator (since 0.20.0 the allocator is required: '+' is the default-allocator form)",
+   "min_args": 1,
+   "max_args": null,
+   "returns": "str",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "sub",
+   "aliases": [],
+   "usage": "sub(text, start, end)   or   sub(text, start)",
+   "summary": "a part of the text (counted in characters) as a view over its own bytes, with no allocation and no copy (0.7.0); it lives as long as the original text does, and is never freed",
+   "min_args": 2,
+   "max_args": 3,
+   "returns": "str",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "range",
+   "aliases": [],
+   "usage": "loop i in range(end):   or   range(start, end)   or   range(start, end, step)",
+   "summary": "consecutive numbers for a for loop, from start up to but not including end",
+   "min_args": 1,
+   "max_args": 3,
+   "returns": null,
+   "reserved": false,
+   "loop_only": true,
+   "type_args": []
+  },
+  {
+   "name": "arena",
+   "aliases": [],
+   "usage": "arena(parent)",
+   "summary": "an allocator that takes blocks from its parent and allocates from them in sequence; reset(a) returns them all at once (free alone returns nothing)",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "allocator",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "tracker",
+   "aliases": [],
+   "usage": "tracker(parent)",
+   "summary": "an allocator that wraps its parent and records every block: it catches a double free and a free with another allocator, and reports whatever was not freed at reset or at the end of the program",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "allocator",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "fixed_buffer",
+   "aliases": [],
+   "usage": "fixed_buffer(byte_slice)",
+   "summary": "an allocator that allocates in sequence from the bytes of a given slice, with no system call; allocating from it after it fills is a runtime error (or error.OutOfMemory with try_alloc). free on it returns nothing",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "allocator",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "reset",
+   "aliases": [],
+   "usage": "reset(allocator)",
+   "summary": "ends an arena (returning all of its blocks to its parent) or a tracker (reporting whatever was not freed); the allocator is not used afterwards",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": null,
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "alloc",
+   "aliases": [],
+   "usage": "alloc(type, count[, allocator])",
+   "summary": "allocates a block of adjacent zeroed items and returns a slice over it (indexing it is bounds-checked); from the allocator if passed and otherwise from the default, and it is freed with free(slice[, allocator])",
+   "min_args": 2,
+   "max_args": 3,
+   "returns": "slice[type]",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": [
+    0
+   ]
+  },
+  {
+   "name": "try_alloc",
+   "aliases": [],
+   "usage": "try_alloc(type, count[, allocator])",
+   "summary": "like alloc, but it returns !slice: error.OutOfMemory when the allocation fails, instead of the runtime error",
+   "min_args": 2,
+   "max_args": 3,
+   "returns": "!slice[type]",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": [
+    0
+   ]
+  },
+  {
+   "name": "alloc_raw",
+   "aliases": [],
+   "usage": "alloc_raw(type, count[, allocator])",
+   "summary": "allocates a block and returns a pointer to its start, whose indexing is not bounds-checked (inside danger); it is freed with free(pointer[, allocator])",
+   "min_args": 2,
+   "max_args": 3,
+   "returns": "pointer[type]",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": [
+    0
+   ]
+  },
+  {
+   "name": "size_of",
+   "aliases": [],
+   "usage": "size_of(type)",
+   "summary": "how many bytes one item of this type takes in a block or a slice",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "i64",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": [
+    0
+   ]
+  },
+  {
+   "name": "c_str",
+   "aliases": [],
+   "usage": "c_str(text[, allocator])",
+   "summary": "a copy of the text ending in a zero for C functions (char *, the type c_str), allocated from the allocator if passed and otherwise from the default; it is freed with free(s[, allocator])",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "c_str",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "from_c_str",
+   "aliases": [],
+   "usage": "from_c_str(s)",
+   "summary": "a str viewing the bytes of a c_str with no copy, its length up to the first zero (inside danger); it stays valid as long as the memory does. A c_str whose value is nil gives nil (str? since 0.11.0)",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "str?",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "slice",
+   "aliases": [],
+   "usage": "slice(pointer, length)",
+   "summary": "a slice over a block: a pointer and a length that do not own the block; indexing it is bounds-checked (made inside danger)",
+   "min_args": 2,
+   "max_args": 2,
+   "returns": "slice[the block's item type]",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "raw_slice",
+   "aliases": [],
+   "usage": "raw_slice(raw_pointer, type, length)",
+   "summary": "a slice over memory that came from a C library (inside danger; the length is the writer's responsibility)",
+   "min_args": 3,
+   "max_args": 3,
+   "returns": "slice[type]",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": [
+    1
+   ]
+  },
+  {
+   "name": "chunk",
+   "aliases": [],
+   "usage": "chunk(slice, from, to)",
+   "summary": "a part of a slice: from the index `from` up to but not including `to`, over the same memory (bounds-checked)",
+   "min_args": 3,
+   "max_args": 3,
+   "returns": "a slice of the same type",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "convert",
+   "aliases": [
+    "convert"
+   ],
+   "usage": "convert(value, type)",
+   "summary": "reinterprets a pointer or a slice as another type: pointer[A] to pointer[B] or raw_pointer, slice[A] to slice[B] (inside danger)",
+   "min_args": 2,
+   "max_args": 2,
+   "returns": "the requested type",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": [
+    1
+   ]
+  },
+  {
+   "name": "i8",
+   "aliases": [],
+   "usage": "i8(value)",
+   "summary": "the value in the type 'i8': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "i8",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "i16",
+   "aliases": [],
+   "usage": "i16(value)",
+   "summary": "the value in the type 'i16': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "i16",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "i32",
+   "aliases": [],
+   "usage": "i32(value)",
+   "summary": "the value in the type 'i32': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "i32",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "i64",
+   "aliases": [],
+   "usage": "i64(value)",
+   "summary": "the value in the type 'i64': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "i64",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "u8",
+   "aliases": [
+    "byte"
+   ],
+   "usage": "u8(value)",
+   "summary": "the value in the type 'u8': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "u8",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "u16",
+   "aliases": [],
+   "usage": "u16(value)",
+   "summary": "the value in the type 'u16': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "u16",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "u32",
+   "aliases": [],
+   "usage": "u32(value)",
+   "summary": "the value in the type 'u32': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "u32",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "u64",
+   "aliases": [],
+   "usage": "u64(value)",
+   "summary": "the value in the type 'u64': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "u64",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "f32",
+   "aliases": [],
+   "usage": "f32(value)",
+   "summary": "the value in the type 'f32': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "f32",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "f64",
+   "aliases": [],
+   "usage": "f64(value)",
+   "summary": "the value in the type 'f64': widening never fails, narrowing outside the range is a runtime error, and inside unchecked it wraps; and a fraction to an integer needs a named rounding (math.trunc ...)",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "f64",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "eof",
+   "aliases": [],
+   "usage": "eof()",
+   "summary": "has standard input ended (so read_line has no further line to read)?",
+   "min_args": 0,
+   "max_args": 0,
+   "returns": "bool",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "message",
+   "aliases": [],
+   "usage": "message(e[, allocator])",
+   "summary": "a copy of the error's message (what followed 'with' when it was made) as text from the allocator, or nil when it has no message or its context was overwritten (since 0.12.0; it used to be an empty string). An empty message is nil too",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "str?",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "cause",
+   "aliases": [],
+   "usage": "cause(e)",
+   "summary": "the earlier error that caused this one (after \"from\" when it was made), or nil",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "error?",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "errno",
+   "aliases": [],
+   "usage": "errno(e)",
+   "summary": "the system error number (errno) carried by the error, or 0",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "i64",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "error_name",
+   "aliases": [],
+   "usage": "error_name(e)",
+   "summary": "the error's name alone as text (without its message and cause), with no allocation: for a map key or a comparison",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "str",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "find",
+   "aliases": [],
+   "usage": "find(text, part)   or   find(list, value)",
+   "summary": "the index of the part's first occurrence in the text (counted in characters, from 0), or the index of the first item equal to the value in the list; nil when it is not there (i64? since 0.11.0, it used to be -1)",
+   "min_args": 2,
+   "max_args": 2,
+   "returns": "i64?",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "contains",
+   "aliases": [],
+   "usage": "contains(text, part)   or   contains(list, value)   or   contains(map, key)",
+   "summary": "does the part appear in the text, or the value in the list, or the key in the map?",
+   "min_args": 2,
+   "max_args": 2,
+   "returns": "bool",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "trim",
+   "aliases": [],
+   "usage": "trim(text)",
+   "summary": "the text without the spaces at its start and end (space, \\t, \\n, \\r, \\v, \\f), as a view over its own bytes with no allocation (like sub)",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "str",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "starts_with",
+   "aliases": [],
+   "usage": "starts_with(text, prefix)",
+   "summary": "does the text start with the prefix? (an empty prefix: true)",
+   "min_args": 2,
+   "max_args": 2,
+   "returns": "bool",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "ends_with",
+   "aliases": [],
+   "usage": "ends_with(text, suffix)",
+   "summary": "does the text end with the suffix? (an empty suffix: true)",
+   "min_args": 2,
+   "max_args": 2,
+   "returns": "bool",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "insert",
+   "aliases": [],
+   "usage": "insert(list, index, value)",
+   "summary": "inserts the value before the item at that index (0 to the list's length; the length means at its end, as append does)",
+   "min_args": 3,
+   "max_args": 3,
+   "returns": null,
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "sort",
+   "aliases": [],
+   "usage": "sort(list)",
+   "summary": "sorts a list of integers, fractions or strings in place, ascending. A not-a-number fraction goes last; strings go by code point (not Arabic dictionary order)",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": null,
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "sort_by",
+   "aliases": [],
+   "usage": "sort_by(list, before)",
+   "summary": "sorts the list in place with a comparator: before(a, b) is true when a comes before b. A stable sort (equals keep their order), and for any item type (since 0.8.0)",
+   "min_args": 2,
+   "max_args": 2,
+   "returns": null,
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "reverse",
+   "aliases": [],
+   "usage": "reverse(list)",
+   "summary": "reverses the order of the list's items in place",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": null,
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "keys",
+   "aliases": [],
+   "usage": "keys(map[, allocator])",
+   "summary": "a new list of the map's keys in insertion order, from the allocator (if left out, the default); string keys are copies",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "list[the key type]",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "values",
+   "aliases": [],
+   "usage": "values(map[, allocator])",
+   "summary": "a new list of the map's values in insertion order, from the allocator (if left out, the default); the values themselves are not copied (a list in the map is that same list)",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "list[the value type]",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "byte_len",
+   "aliases": [],
+   "usage": "byte_len(text)",
+   "summary": "how many bytes the text holds in UTF-8 (not how many characters, as len gives), at no cost",
+   "min_args": 1,
+   "max_args": 1,
+   "returns": "i64",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "byte_at",
+   "aliases": [],
+   "usage": "byte_at(text, index)",
+   "summary": "the byte at that index (from 0) in the text, as a number from 0 to 255; outside the text is a runtime error",
+   "min_args": 2,
+   "max_args": 2,
+   "returns": "i64",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "byte_slice",
+   "aliases": [],
+   "usage": "byte_slice(text, start, end)   or   byte_slice(text, start)",
+   "summary": "a part of the text by byte positions, a view with no allocation like sub; both ends must fall on a UTF-8 character boundary or it is a runtime error, so the text stays valid. What falls outside the text is clipped to its ends",
+   "min_args": 2,
+   "max_args": 3,
+   "returns": "str",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "find_byte",
+   "aliases": [],
+   "usage": "find_byte(text, part)   or   find_byte(text, part, from)",
+   "summary": "the index of the part's first occurrence in the text in bytes (from the index `from` if passed), or nil when it is not there",
+   "min_args": 2,
+   "max_args": 3,
+   "returns": "i64?",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "bytes",
+   "aliases": [],
+   "usage": "bytes(text[, allocator])",
+   "summary": "a copy of the text's bytes as a slice[byte] (for binary writing, the network and C); it is freed with free(s[, allocator])",
+   "min_args": 1,
+   "max_args": 2,
+   "returns": "slice[byte]",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "str_from_bytes",
+   "aliases": [],
+   "usage": "str_from_bytes(slice[, allocator])",
+   "summary": "an independent str from the bytes of a slice[byte] after a UTF-8 check; NotText when they are not UTF-8 or hold a zero byte. The caller owns it and frees it with free",
+   "min_args": 1,
+   "max_args": 2,
+   "returns": "!str",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  }
+ ],
+ "modules": {
+  "collections": {
+   "module": "collections",
+   "functions": [
+    {
+     "name": "stack_of",
+     "usage": "stack_of(items list[T])",
+     "params": [
+      {
+       "name": "items",
+       "type": "list[T]"
+      }
+     ],
+     "returns": "Stack[T]",
+     "summary": "A stack from items (and for an empty one pass an empty list with its type written:",
+     "doc": [
+      "A stack from items (and for an empty one pass an empty list with its type written:",
+      "`items list[i64] = []`).",
+      "The item type is inferred from the list, so it is not written explicitly.",
+      "example: stack_len(stack_of([1, 2, 3]))  ←  3"
+     ],
+     "line": 38
+    },
+    {
+     "name": "queue_of",
+     "usage": "queue_of(items list[T])",
+     "params": [
+      {
+       "name": "items",
+       "type": "list[T]"
+      }
+     ],
+     "returns": "Queue[T]",
+     "summary": "A queue from items, the first of them the front of the queue.",
+     "doc": [
+      "A queue from items, the first of them the front of the queue.",
+      "example: queue_len(queue_of([1, 2]))  ←  2"
+     ],
+     "line": 43
+    },
+    {
+     "name": "set_of",
+     "usage": "set_of(items list[T])",
+     "params": [
+      {
+       "name": "items",
+       "type": "list[T]"
+      }
+     ],
+     "returns": "Set[T]",
+     "summary": "A set from the items of a list (a repeat is merged). It requires that T be hashable.",
+     "doc": [
+      "A set from the items of a list (a repeat is merged). It requires that T be hashable.",
+      "example: set_len(set_of([3, 1, 3]))  ←  2"
+     ],
+     "line": 48
+    },
+    {
+     "name": "push",
+     "usage": "push(s Stack[T], item T)",
+     "params": [
+      {
+       "name": "s",
+       "type": "Stack[T]"
+      },
+      {
+       "name": "item",
+       "type": "T"
+      }
+     ],
+     "returns": "void",
+     "summary": "Puts `item` on top of the stack.",
+     "doc": [
+      "Puts `item` on top of the stack.",
+      "usage: s = stack_of([1])  then  push(&s, 2)  and its top becomes 2"
+     ],
+     "line": 56
+    },
+    {
+     "name": "pop",
+     "usage": "pop(s Stack[T])",
+     "params": [
+      {
+       "name": "s",
+       "type": "Stack[T]"
+      }
+     ],
+     "returns": "T?",
+     "summary": "Takes the top of the stack and returns it, or nil when the stack is empty.",
+     "doc": [
+      "Takes the top of the stack and returns it, or nil when the stack is empty.",
+      "usage: s = stack_of([1, 2])  then  pop(&s)  gives 2  (nil when it is empty)"
+     ],
+     "line": 61
+    },
+    {
+     "name": "top",
+     "usage": "top(s Stack[T])",
+     "params": [
+      {
+       "name": "s",
+       "type": "Stack[T]"
+      }
+     ],
+     "returns": "T?",
+     "summary": "The top of the stack without taking it, or nil.",
+     "doc": [
+      "The top of the stack without taking it, or nil.",
+      "example: top(stack_of([1, 2, 3]))  ←  3"
+     ],
+     "line": 71
+    },
+    {
+     "name": "stack_len",
+     "usage": "stack_len(s Stack[T])",
+     "params": [
+      {
+       "name": "s",
+       "type": "Stack[T]"
+      }
+     ],
+     "returns": "i64",
+     "summary": "How many items the stack holds.",
+     "doc": [
+      "How many items the stack holds.",
+      "example: stack_len(stack_of([5]))  ←  1"
+     ],
+     "line": 78
+    },
+    {
+     "name": "free_stack",
+     "usage": "free_stack(s Stack[T])",
+     "params": [
+      {
+       "name": "s",
+       "type": "Stack[T]"
+      }
+     ],
+     "returns": "void",
+     "summary": "Returns the stack's memory to the default allocator: it frees the list of items, so the stack is",
+     "doc": [
+      "Returns the stack's memory to the default allocator: it frees the list of items, so the stack is",
+      "not used after it.",
+      "usage: s = stack_of([1, 2])  then  free_stack(&s)"
+     ],
+     "line": 84
+    },
+    {
+     "name": "push_back",
+     "usage": "push_back(q Queue[T], item T)",
+     "params": [
+      {
+       "name": "q",
+       "type": "Queue[T]"
+      },
+      {
+       "name": "item",
+       "type": "T"
+      }
+     ],
+     "returns": "void",
+     "summary": "Puts `item` at the back of the queue.",
+     "doc": [
+      "Puts `item` at the back of the queue.",
+      "usage: q = queue_of([1])  then  push_back(&q, 2)  and its back becomes 2"
+     ],
+     "line": 89
+    },
+    {
+     "name": "pop_front",
+     "usage": "pop_front(q Queue[T])",
+     "params": [
+      {
+       "name": "q",
+       "type": "Queue[T]"
+      }
+     ],
+     "returns": "T?",
+     "summary": "Takes the front of the queue and returns it, or nil when the queue is empty.",
+     "doc": [
+      "Takes the front of the queue and returns it, or nil when the queue is empty.",
+      "usage: q = queue_of([1, 2])  then  pop_front(&q)  gives 1  (nil when it is empty)"
+     ],
+     "line": 94
+    },
+    {
+     "name": "queue_len",
+     "usage": "queue_len(q Queue[T])",
+     "params": [
+      {
+       "name": "q",
+       "type": "Queue[T]"
+      }
+     ],
+     "returns": "i64",
+     "summary": "How many items the queue holds.",
+     "doc": [
+      "How many items the queue holds.",
+      "example: queue_len(queue_of([5, 6]))  ←  2"
+     ],
+     "line": 103
+    },
+    {
+     "name": "free_queue",
+     "usage": "free_queue(q Queue[T])",
+     "params": [
+      {
+       "name": "q",
+       "type": "Queue[T]"
+      }
+     ],
+     "returns": "void",
+     "summary": "Returns the queue's memory to the default allocator: it frees the list of items, so the queue is",
+     "doc": [
+      "Returns the queue's memory to the default allocator: it frees the list of items, so the queue is",
+      "not used after it.",
+      "usage: q = queue_of([1, 2])  then  free_queue(&q)"
+     ],
+     "line": 109
+    },
+    {
+     "name": "set_add",
+     "usage": "set_add(s Set[T], item T)",
+     "params": [
+      {
+       "name": "s",
+       "type": "Set[T]"
+      },
+      {
+       "name": "item",
+       "type": "T"
+      }
+     ],
+     "returns": "void",
+     "summary": "Adds `item` to the set (what is already there is not repeated).",
+     "doc": [
+      "Adds `item` to the set (what is already there is not repeated).",
+      "usage: s = set_of([1])  then  set_add(&s, 2)  and its length becomes 2"
+     ],
+     "line": 114
+    },
+    {
+     "name": "set_has",
+     "usage": "set_has(s Set[T], item T)",
+     "params": [
+      {
+       "name": "s",
+       "type": "Set[T]"
+      },
+      {
+       "name": "item",
+       "type": "T"
+      }
+     ],
+     "returns": "bool",
+     "summary": "Is `item` in the set?",
+     "doc": [
+      "Is `item` in the set?",
+      "example: set_has(set_of([1, 2]), 2)  ←  true"
+     ],
+     "line": 119
+    },
+    {
+     "name": "set_remove",
+     "usage": "set_remove(s Set[T], item T)",
+     "params": [
+      {
+       "name": "s",
+       "type": "Set[T]"
+      },
+      {
+       "name": "item",
+       "type": "T"
+      }
+     ],
+     "returns": "bool",
+     "summary": "Removes `item` if it is there; returns whether it was.",
+     "doc": [
+      "Removes `item` if it is there; returns whether it was.",
+      "usage: s = set_of([1])  then  set_remove(&s, 1)  gives true"
+     ],
+     "line": 124
+    },
+    {
+     "name": "set_len",
+     "usage": "set_len(s Set[T])",
+     "params": [
+      {
+       "name": "s",
+       "type": "Set[T]"
+      }
+     ],
+     "returns": "i64",
+     "summary": "How many items the set holds.",
+     "doc": [
+      "How many items the set holds.",
+      "example: set_len(set_of([1, 1]))  ←  1"
+     ],
+     "line": 132
+    },
+    {
+     "name": "free_set",
+     "usage": "free_set(s Set[T])",
+     "params": [
+      {
+       "name": "s",
+       "type": "Set[T]"
+      }
+     ],
+     "returns": "void",
+     "summary": "Returns the set's memory to the default allocator: it frees its table, so the set is not used",
+     "doc": [
+      "Returns the set's memory to the default allocator: it frees its table, so the set is not used",
+      "after it.",
+      "usage: s = set_of([1, 2])  then  free_set(&s)"
+     ],
+     "line": 138
+    }
+   ],
+   "structs": [
+    {
+     "name": "Stack",
+     "summary": "Stack: last in, first out. Its items are a list, and its last item is the top of the stack.",
+     "doc": [
+      "Stack: last in, first out. Its items are a list, and its last item is the top of the stack."
+     ],
+     "line": 23,
+     "fields": [
+      {
+       "name": "items",
+       "type": "list[T]",
+       "has_default": false
+      }
+     ]
+    },
+    {
+     "name": "Queue",
+     "summary": "Queue: first in, first out. It is taken from the front with pop_front.",
+     "doc": [
+      "Queue: first in, first out. It is taken from the front with pop_front."
+     ],
+     "line": 27,
+     "fields": [
+      {
+       "name": "items",
+       "type": "list[T]",
+       "has_default": false
+      }
+     ]
+    },
+    {
+     "name": "Set",
+     "summary": "Set: membership without repetition, over map[T, bool], so T's hash and equality are the map's.",
+     "doc": [
+      "Set: membership without repetition, over map[T, bool], so T's hash and equality are the map's."
+     ],
+     "line": 31,
+     "fields": [
+      {
+       "name": "table",
+       "type": "map[T, bool]",
+       "has_default": false
+      }
+     ]
+    }
+   ],
+   "constants": []
+  },
+  "fs": {
+   "module": "fs",
+   "functions": [
+    {
+     "name": "read_file",
+     "usage": "read_file(path str, a allocator)",
+     "params": [
+      {
+       "name": "path",
+       "type": "str"
+      },
+      {
+       "name": "a",
+       "type": "allocator"
+      }
+     ],
+     "returns": "(str, error?)",
+     "summary": "The whole content of the file as text. It fails with: NotFound, PermissionDenied, NotAFile (a",
+     "doc": [
+      "The whole content of the file as text. It fails with: NotFound, PermissionDenied, NotAFile (a",
+      "directory), TooLarge (bigger than 1 GB), NotText (bytes that are not UTF-8, or a zero byte),",
+      "OutOfMemory, SystemFailure. Line endings stay as they are in the file.",
+      "The text comes from the allocator `a` if passed, otherwise from the default; the caller owns it",
+      "and frees it with free(text[, a]).",
+      "usage: text, err = read_file(\"data.txt\")   then   if err != nil:  (or  text, _ = read_file(...))"
+     ],
+     "line": 58
+    },
+    {
+     "name": "write_file",
+     "usage": "write_file(path str, content str)",
+     "params": [
+      {
+       "name": "path",
+       "type": "str"
+      },
+      {
+       "name": "content",
+       "type": "str"
+      }
+     ],
+     "returns": "error?",
+     "summary": "Writes the text into the file: it creates it when it does not exist, and replaces all of its",
+     "doc": [
+      "Writes the text into the file: it creates it when it does not exist, and replaces all of its",
+      "content when it does. It fails with: NotFound (a missing directory in the path),",
+      "PermissionDenied, NotAFile, SystemFailure. It adds no newline at the end.",
+      "usage: err = write_file(\"out.txt\", \"the first line\\n\")"
+     ],
+     "line": 92
+    },
+    {
+     "name": "append_file",
+     "usage": "append_file(path str, content str)",
+     "params": [
+      {
+       "name": "path",
+       "type": "str"
+      },
+      {
+       "name": "content",
+       "type": "str"
+      }
+     ],
+     "returns": "error?",
+     "summary": "Appends the text to the end of the file, and creates it when it does not exist. Its errors are",
+     "doc": [
+      "Appends the text to the end of the file, and creates it when it does not exist. Its errors are",
+      "those of write_file.",
+      "usage: err = append_file(\"log.txt\", \"a new event\\n\")"
+     ],
+     "line": 100
+    },
+    {
+     "name": "file_exists",
+     "usage": "file_exists(path str)",
+     "params": [
+      {
+       "name": "path",
+       "type": "str"
+      }
+     ],
+     "returns": "bool",
+     "summary": "Is there a file at the path that opens for reading? false when there is nothing there, for a",
+     "doc": [
+      "Is there a file at the path that opens for reading? false when there is nothing there, for a",
+      "directory, and when there is no permission to read it. It does not fail.",
+      "example: file_exists(\"/no/such/path/at/all\")  ←  false"
+     ],
+     "line": 108
+    },
+    {
+     "name": "read_lines",
+     "usage": "read_lines(path str, a allocator)",
+     "params": [
+      {
+       "name": "path",
+       "type": "str"
+      },
+      {
+       "name": "a",
+       "type": "allocator"
+      }
+     ],
+     "returns": "(list[str], error?)",
+     "summary": "The lines of the file: its content split at every \\n, without the ending itself. A last line with",
+     "doc": [
+      "The lines of the file: its content split at every \\n, without the ending itself. A last line with",
+      "no line ending counts as a line; an empty file gives an empty list. A \\r\\n ending (Windows) is",
+      "removed whole: no \\r is left at the end of a line (since 0.8.0).",
+      "Its errors are those of read_file. The list and its strings come from the allocator `a` if",
+      "passed, otherwise from the default.",
+      "usage: items, err = read_lines(\"data.txt\")   then   for line in items:"
+     ],
+     "line": 123
+    },
+    {
+     "name": "list_dir",
+     "usage": "list_dir(path str, a allocator)",
+     "params": [
+      {
+       "name": "path",
+       "type": "str"
+      },
+      {
+       "name": "a",
+       "type": "allocator"
+      }
+     ],
+     "returns": "(list[str], error?)",
+     "summary": "The names of what is in the directory (files and directories) sorted by code point, without \".\"",
+     "doc": [
+      "The names of what is in the directory (files and directories) sorted by code point, without \".\"",
+      "and \"..\". It fails with: NotFound, PermissionDenied, NotADirectory, SystemFailure. The list and",
+      "its strings come from the allocator `a` if passed, otherwise from the default.",
+      "usage: items, err = list_dir(\".\")   then   for name in items:"
+     ],
+     "line": 142
+    },
+    {
+     "name": "create_dir",
+     "usage": "create_dir(path str)",
+     "params": [
+      {
+       "name": "path",
+       "type": "str"
+      }
+     ],
+     "returns": "error?",
+     "summary": "Creates a directory (it does not create the ones above it). It fails with: AlreadyExists,",
+     "doc": [
+      "Creates a directory (it does not create the ones above it). It fails with: AlreadyExists,",
+      "NotFound (the one above it), PermissionDenied, NotADirectory, SystemFailure.",
+      "usage: err = create_dir(\"out\")"
+     ],
+     "line": 161
+    },
+    {
+     "name": "remove_file",
+     "usage": "remove_file(path str)",
+     "params": [
+      {
+       "name": "path",
+       "type": "str"
+      }
+     ],
+     "returns": "error?",
+     "summary": "Removes a file (not a directory). It fails with: NotFound, PermissionDenied, NotAFile (a",
+     "doc": [
+      "Removes a file (not a directory). It fails with: NotFound, PermissionDenied, NotAFile (a",
+      "directory), SystemFailure.",
+      "usage: err = remove_file(\"temp.txt\")"
+     ],
+     "line": 168
+    },
+    {
+     "name": "open_read",
+     "usage": "open_read(path str)",
+     "params": [
+      {
+       "name": "path",
+       "type": "str"
+      }
+     ],
+     "returns": "(Reader, error?)",
+     "summary": "Opens the file for reading line by line or as bytes. It fails with: NotFound, PermissionDenied,",
+     "doc": [
+      "Opens the file for reading line by line or as bytes. It fails with: NotFound, PermissionDenied,",
+      "SystemFailure (and the path is in the error).",
+      "usage: r, err = fs.open_read(\"data.csv\")  then  closure fs.close(r)"
+     ],
+     "line": 210
+    },
+    {
+     "name": "open_write",
+     "usage": "open_write(path str)",
+     "params": [
+      {
+       "name": "path",
+       "type": "str"
+      }
+     ],
+     "returns": "(Writer, error?)",
+     "summary": "Opens the file for writing: it creates it, or empties it when it exists. It fails with: NotFound",
+     "doc": [
+      "Opens the file for writing: it creates it, or empties it when it exists. It fails with: NotFound",
+      "(a missing directory), PermissionDenied, NotAFile, SystemFailure.",
+      "usage: w, err = fs.open_write(\"out.txt\")  then  closure _ = fs.close(w)"
+     ],
+     "line": 219
+    },
+    {
+     "name": "open_append",
+     "usage": "open_append(path str)",
+     "params": [
+      {
+       "name": "path",
+       "type": "str"
+      }
+     ],
+     "returns": "(Writer, error?)",
+     "summary": "Opens the file to append to its end, and creates it when it does not exist. Its errors are those",
+     "doc": [
+      "Opens the file to append to its end, and creates it when it does not exist. Its errors are those",
+      "of open_write.",
+      "usage: log, err = fs.open_append(\"server.log\")  then  closure _ = fs.close(log)"
+     ],
+     "line": 228
+    },
+    {
+     "name": "stdin",
+     "usage": "stdin()",
+     "params": [],
+     "returns": "Reader",
+     "summary": "The standard input as a reader. close does not close it, and the output shares print's own",
+     "doc": [
+      "The standard input as a reader. close does not close it, and the output shares print's own",
+      "buffer so their order never mixes.",
+      "usage: line, err = fs.next_line(fs.stdin())"
+     ],
+     "line": 237
+    },
+    {
+     "name": "stdout",
+     "usage": "stdout()",
+     "params": [],
+     "returns": "Writer",
+     "summary": "The standard output as a writer (print's own buffer).",
+     "doc": [
+      "The standard output as a writer (print's own buffer).",
+      "usage: err = fs.write_line(fs.stdout(), \"done\")"
+     ],
+     "line": 242
+    },
+    {
+     "name": "stderr",
+     "usage": "stderr()",
+     "params": [],
+     "returns": "Writer",
+     "summary": "The standard error stream as a writer.",
+     "doc": [
+      "The standard error stream as a writer.",
+      "usage: err = fs.write_line(fs.stderr(), \"warning: \", detail)"
+     ],
+     "line": 247
+    },
+    {
+     "name": "next_line",
+     "usage": "next_line(r Reader, a allocator)",
+     "params": [
+      {
+       "name": "r",
+       "type": "Reader"
+      },
+      {
+       "name": "a",
+       "type": "allocator"
+      }
+     ],
+     "returns": "(str?, error?)",
+     "summary": "The next line without its \\n or \\r\\n, or nil at the end of the file; and a last line with no line",
+     "doc": [
+      "The next line without its \\n or \\r\\n, or nil at the end of the file; and a last line with no line",
+      "ending is an ordinary line. It fails with: NotText (bytes that are not UTF-8, or a zero byte),",
+      "TooLarge (longer than 1 GB), SystemFailure. The text comes from the allocator `a`, or the default.",
+      "usage:  line, err = fs.next_line(r)  then  if line == nil: stop"
+     ],
+     "line": 254
+    },
+    {
+     "name": "close",
+     "usage": "close(r Reader)",
+     "params": [
+      {
+       "name": "r",
+       "type": "Reader"
+      }
+     ],
+     "returns": "void",
+     "summary": "Closes the file. For a reader it does not fail; for a writer it flushes what is left in its",
+     "doc": [
+      "Closes the file. For a reader it does not fail; for a writer it flushes what is left in its",
+      "buffer first, so it may fail (error?): write  closure _ = fs.close(w)  or check it before the end.",
+      "Closing twice, and using it after closing under any name, is a runtime error. The standard input,",
+      "output and error are not closed (a writer is flushed).",
+      "usage: closure fs.close(r)   or for a writer   closure _ = fs.close(w)"
+     ],
+     "line": 286
+    },
+    {
+     "name": "write",
+     "usage": "write(w Writer, text str)",
+     "params": [
+      {
+       "name": "w",
+       "type": "Writer"
+      },
+      {
+       "name": "text",
+       "type": "str"
+      }
+     ],
+     "returns": "error?",
+     "summary": "Writes the values into the file joined as concat joins them (strings, numbers, characters,",
+     "doc": [
+      "Writes the values into the file joined as concat joins them (strings, numbers, characters,",
+      "booleans and enum members), with no separator between them. write_line adds \\n at the end. It",
+      "fails with: PermissionDenied, SystemFailure (a full disk, say, which may show up at a flush or a",
+      "close).",
+      "usage: err = fs.write(w, name, \",\", count, \"\\n\")   or   err = fs.write_line(w, \"total: \", total)"
+     ],
+     "line": 310
+    },
+    {
+     "name": "write_line",
+     "usage": "write_line(w Writer, text str)",
+     "params": [
+      {
+       "name": "w",
+       "type": "Writer"
+      },
+      {
+       "name": "text",
+       "type": "str"
+      }
+     ],
+     "returns": "error?",
+     "summary": "write and then \\n at the end of the values.",
+     "doc": [
+      "write and then \\n at the end of the values.",
+      "usage: err = fs.write_line(w, \"total: \", total)"
+     ],
+     "line": 317
+    },
+    {
+     "name": "flush",
+     "usage": "flush(w Writer)",
+     "params": [
+      {
+       "name": "w",
+       "type": "Writer"
+      }
+     ],
+     "returns": "error?",
+     "summary": "Flushes the writer's buffer to the file now (so what was written is not lost if the program is",
+     "doc": [
+      "Flushes the writer's buffer to the file now (so what was written is not lost if the program is",
+      "killed afterwards). It fails with: SystemFailure.",
+      "usage: err = fs.flush(log)"
+     ],
+     "line": 328
+    },
+    {
+     "name": "read_bytes",
+     "usage": "read_bytes(r Reader, bytes slice[byte])",
+     "params": [
+      {
+       "name": "r",
+       "type": "Reader"
+      },
+      {
+       "name": "bytes",
+       "type": "slice[byte]"
+      }
+     ],
+     "returns": "(i64, error?)",
+     "summary": "Fills the slice from the file up to its length, and returns how much was read; 0 at the end of",
+     "doc": [
+      "Fills the slice from the file up to its length, and returns how much was read; 0 at the end of",
+      "the file. It fails with: SystemFailure.",
+      "usage: block = alloc(byte, 65536)  then, err = fs.read_bytes(r, block)"
+     ],
+     "line": 335
+    },
+    {
+     "name": "write_bytes",
+     "usage": "write_bytes(w Writer, bytes slice[byte])",
+     "params": [
+      {
+       "name": "w",
+       "type": "Writer"
+      },
+      {
+       "name": "bytes",
+       "type": "slice[byte]"
+      }
+     ],
+     "returns": "error?",
+     "summary": "Writes the whole slice (and a part of it with chunk). It fails with: PermissionDenied,",
+     "doc": [
+      "Writes the whole slice (and a part of it with chunk). It fails with: PermissionDenied,",
+      "SystemFailure.",
+      "usage: err = fs.write_bytes(w, chunk(block, 0, n))"
+     ],
+     "line": 345
+    },
+    {
+     "name": "seek",
+     "usage": "seek(r Reader, offset i64)",
+     "params": [
+      {
+       "name": "r",
+       "type": "Reader"
+      },
+      {
+       "name": "offset",
+       "type": "i64"
+      }
+     ],
+     "returns": "error?",
+     "summary": "Moves the reading position to the byte numbered `offset` from the start of the file, and",
+     "doc": [
+      "Moves the reading position to the byte numbered `offset` from the start of the file, and",
+      "position(r) is where it is now. Both fail with: SystemFailure.",
+      "usage: err = fs.seek(r, 8)"
+     ],
+     "line": 353
+    },
+    {
+     "name": "position",
+     "usage": "position(r Reader)",
+     "params": [
+      {
+       "name": "r",
+       "type": "Reader"
+      }
+     ],
+     "returns": "(i64, error?)",
+     "summary": "The reading position now, in bytes from the start of the file.",
+     "doc": [
+      "The reading position now, in bytes from the start of the file.",
+      "usage: at, err = fs.position(r)"
+     ],
+     "line": 359
+    },
+    {
+     "name": "read_file_bytes",
+     "usage": "read_file_bytes(path str, a allocator)",
+     "params": [
+      {
+       "name": "path",
+       "type": "str"
+      },
+      {
+       "name": "a",
+       "type": "allocator"
+      }
+     ],
+     "returns": "(slice[byte], error?)",
+     "summary": "The whole file as bytes, with no UTF-8 check (for images and binary files). It fails as read_file",
+     "doc": [
+      "The whole file as bytes, with no UTF-8 check (for images and binary files). It fails as read_file",
+      "does, except NotText. The slice comes from the allocator `a`, or the default, and the caller",
+      "frees it with free(bytes[, a]).",
+      "usage: b, err = fs.read_file_bytes(\"image.png\")  then  closure free(b)"
+     ],
+     "line": 369
+    },
+    {
+     "name": "write_file_bytes",
+     "usage": "write_file_bytes(path str, bytes slice[byte])",
+     "params": [
+      {
+       "name": "path",
+       "type": "str"
+      },
+      {
+       "name": "bytes",
+       "type": "slice[byte]"
+      }
+     ],
+     "returns": "error?",
+     "summary": "Writes the slice into the file: it creates it or replaces its content. Its errors are those of",
+     "doc": [
+      "Writes the slice into the file: it creates it or replaces its content. Its errors are those of",
+      "write_file.",
+      "usage: err = fs.write_file_bytes(\"out.bin\", bytes)"
+     ],
+     "line": 394
+    }
+   ],
+   "structs": [
+    {
+     "name": "Reader",
+     "summary": "A file open for reading (from open_read or stdin()). It is closed with close(r), and better with",
+     "doc": [
+      "A file open for reading (from open_read or stdin()). It is closed with close(r), and better with",
+      "closure fs.close(r) right after opening it.",
+      "usage: r, err = fs.open_read(\"data.txt\")"
+     ],
+     "line": 189,
+     "fields": [
+      {
+       "name": "_box",
+       "type": "pointer[_file_box]",
+       "has_default": false
+      }
+     ]
+    },
+    {
+     "name": "Writer",
+     "summary": "A file open for writing (from open_write or open_append or stdout() or stderr()). close(w)",
+     "doc": [
+      "A file open for writing (from open_write or open_append or stdout() or stderr()). close(w)",
+      "flushes what is left and may fail.",
+      "usage: w, err = fs.open_write(\"out.txt\")"
+     ],
+     "line": 195,
+     "fields": [
+      {
+       "name": "_box",
+       "type": "pointer[_file_box]",
+       "has_default": false
+      }
+     ]
+    }
+   ],
+   "constants": []
+  },
+  "math": {
+   "module": "math",
+   "functions": [
+    {
+     "name": "sqrt",
+     "usage": "sqrt(x f64)",
+     "params": [
+      {
+       "name": "x",
+       "type": "f64"
+      }
+     ],
+     "returns": "f64",
+     "summary": "The square root. A negative number: runtime error.",
+     "doc": [
+      "The square root. A negative number: runtime error.",
+      "example: sqrt(16.0)  ←  4.0",
+      "example: sqrt(2)  ←  1.4142135623730951"
+     ],
+     "line": 41
+    },
+    {
+     "name": "pow",
+     "usage": "pow(base f64, exponent f64)",
+     "params": [
+      {
+       "name": "base",
+       "type": "f64"
+      },
+      {
+       "name": "exponent",
+       "type": "f64"
+      }
+     ],
+     "returns": "f64",
+     "summary": "The base raised to the power.",
+     "doc": [
+      "The base raised to the power.",
+      "example: pow(2, 10)  ←  1024.0",
+      "example: pow(9, 0.5)  ←  3.0"
+     ],
+     "line": 49
+    },
+    {
+     "name": "abs",
+     "usage": "abs(x f64)",
+     "params": [
+      {
+       "name": "x",
+       "type": "f64"
+      }
+     ],
+     "returns": "f64",
+     "summary": "The absolute value of a fraction.",
+     "doc": [
+      "The absolute value of a fraction.",
+      "example: abs(-2.5)  ←  2.5"
+     ],
+     "line": 54
+    },
+    {
+     "name": "abs_int",
+     "usage": "abs_int(n i64)",
+     "params": [
+      {
+       "name": "n",
+       "type": "i64"
+      }
+     ],
+     "returns": "i64",
+     "summary": "The absolute value of an integer. The smallest integer: runtime error (it has no positive twin).",
+     "doc": [
+      "The absolute value of an integer. The smallest integer: runtime error (it has no positive twin).",
+      "example: abs_int(-7)  ←  7"
+     ],
+     "line": 59
+    },
+    {
+     "name": "floor",
+     "usage": "floor(x f64)",
+     "params": [
+      {
+       "name": "x",
+       "type": "f64"
+      }
+     ],
+     "returns": "i64",
+     "summary": "The largest integer that does not exceed x. Outside the integer range: runtime error.",
+     "doc": [
+      "The largest integer that does not exceed x. Outside the integer range: runtime error.",
+      "example: floor(2.7)  ←  2",
+      "example: floor(-2.1)  ←  -3"
+     ],
+     "line": 67
+    },
+    {
+     "name": "ceil",
+     "usage": "ceil(x f64)",
+     "params": [
+      {
+       "name": "x",
+       "type": "f64"
+      }
+     ],
+     "returns": "i64",
+     "summary": "The smallest integer not less than x. Outside the integer range: runtime error.",
+     "doc": [
+      "The smallest integer not less than x. Outside the integer range: runtime error.",
+      "example: ceil(2.1)  ←  3",
+      "example: ceil(-2.7)  ←  -2"
+     ],
+     "line": 73
+    },
+    {
+     "name": "round",
+     "usage": "round(x f64)",
+     "params": [
+      {
+       "name": "x",
+       "type": "f64"
+      }
+     ],
+     "returns": "i64",
+     "summary": "The nearest integer; a half goes away from zero. Outside the integer range: runtime error.",
+     "doc": [
+      "The nearest integer; a half goes away from zero. Outside the integer range: runtime error.",
+      "example: round(2.5)  ←  3",
+      "example: round(-2.5)  ←  -3",
+      "example: round(2.4)  ←  2"
+     ],
+     "line": 80
+    },
+    {
+     "name": "trunc",
+     "usage": "trunc(x f64)",
+     "params": [
+      {
+       "name": "x",
+       "type": "f64"
+      }
+     ],
+     "returns": "i64",
+     "summary": "The integer part of the fraction, dropping what is after the point (towards zero): it was",
+     "doc": [
+      "The integer part of the fraction, dropping what is after the point (towards zero): it was",
+      "`count(x)` before 0.12.0. Outside the i64 range, or not a number: runtime error.",
+      "example: trunc(3.9)  ←  3",
+      "example: trunc(-3.9)  ←  -3"
+     ],
+     "line": 87
+    },
+    {
+     "name": "round_to",
+     "usage": "round_to(x f64, places i64)",
+     "params": [
+      {
+       "name": "x",
+       "type": "f64"
+      },
+      {
+       "name": "places",
+       "type": "i64"
+      }
+     ],
+     "returns": "f64",
+     "summary": "Rounds to a number of decimal places (0 to 15). Anything else: runtime error.",
+     "doc": [
+      "Rounds to a number of decimal places (0 to 15). Anything else: runtime error.",
+      "example: round_to(3.14159, 2)  ←  3.14",
+      "example: round_to(2.5, 0)  ←  3.0"
+     ],
+     "line": 93
+    },
+    {
+     "name": "min",
+     "usage": "min(a f64, b f64)",
+     "params": [
+      {
+       "name": "a",
+       "type": "f64"
+      },
+      {
+       "name": "b",
+       "type": "f64"
+      }
+     ],
+     "returns": "f64",
+     "summary": "The smaller of two fractions.",
+     "doc": [
+      "The smaller of two fractions.",
+      "example: min(2.5, 1.5)  ←  1.5"
+     ],
+     "line": 101
+    },
+    {
+     "name": "max",
+     "usage": "max(a f64, b f64)",
+     "params": [
+      {
+       "name": "a",
+       "type": "f64"
+      },
+      {
+       "name": "b",
+       "type": "f64"
+      }
+     ],
+     "returns": "f64",
+     "summary": "The larger of two fractions.",
+     "doc": [
+      "The larger of two fractions.",
+      "example: max(2.5, 1.5)  ←  2.5"
+     ],
+     "line": 108
+    },
+    {
+     "name": "min_int",
+     "usage": "min_int(a i64, b i64)",
+     "params": [
+      {
+       "name": "a",
+       "type": "i64"
+      },
+      {
+       "name": "b",
+       "type": "i64"
+      }
+     ],
+     "returns": "i64",
+     "summary": "The smaller of two integers.",
+     "doc": [
+      "The smaller of two integers.",
+      "example: min_int(3, -4)  ←  -4"
+     ],
+     "line": 115
+    },
+    {
+     "name": "max_int",
+     "usage": "max_int(a i64, b i64)",
+     "params": [
+      {
+       "name": "a",
+       "type": "i64"
+      },
+      {
+       "name": "b",
+       "type": "i64"
+      }
+     ],
+     "returns": "i64",
+     "summary": "The larger of two integers.",
+     "doc": [
+      "The larger of two integers.",
+      "example: max_int(3, -4)  ←  3"
+     ],
+     "line": 122
+    },
+    {
+     "name": "sin",
+     "usage": "sin(angle f64)",
+     "params": [
+      {
+       "name": "angle",
+       "type": "f64"
+      }
+     ],
+     "returns": "f64",
+     "summary": "The sine of the angle (in radians).",
+     "doc": [
+      "The sine of the angle (in radians).",
+      "example: sin(0)  ←  0.0"
+     ],
+     "line": 129
+    },
+    {
+     "name": "cos",
+     "usage": "cos(angle f64)",
+     "params": [
+      {
+       "name": "angle",
+       "type": "f64"
+      }
+     ],
+     "returns": "f64",
+     "summary": "The cosine of the angle (in radians).",
+     "doc": [
+      "The cosine of the angle (in radians).",
+      "example: cos(0)  ←  1.0"
+     ],
+     "line": 134
+    },
+    {
+     "name": "tan",
+     "usage": "tan(angle f64)",
+     "params": [
+      {
+       "name": "angle",
+       "type": "f64"
+      }
+     ],
+     "returns": "f64",
+     "summary": "The tangent of the angle (in radians).",
+     "doc": [
+      "The tangent of the angle (in radians).",
+      "example: tan(0)  ←  0.0"
+     ],
+     "line": 139
+    },
+    {
+     "name": "asin",
+     "usage": "asin(x f64)",
+     "params": [
+      {
+       "name": "x",
+       "type": "f64"
+      }
+     ],
+     "returns": "f64",
+     "summary": "The angle whose sine is x (in radians). x outside [-1, 1]: runtime error.",
+     "doc": [
+      "The angle whose sine is x (in radians). x outside [-1, 1]: runtime error.",
+      "example: asin(1)  ←  1.5707963267948966"
+     ],
+     "line": 144
+    },
+    {
+     "name": "acos",
+     "usage": "acos(x f64)",
+     "params": [
+      {
+       "name": "x",
+       "type": "f64"
+      }
+     ],
+     "returns": "f64",
+     "summary": "The angle whose cosine is x (in radians). x outside [-1, 1]: runtime error.",
+     "doc": [
+      "The angle whose cosine is x (in radians). x outside [-1, 1]: runtime error.",
+      "example: acos(1)  ←  0.0"
+     ],
+     "line": 151
+    },
+    {
+     "name": "atan",
+     "usage": "atan(x f64)",
+     "params": [
+      {
+       "name": "x",
+       "type": "f64"
+      }
+     ],
+     "returns": "f64",
+     "summary": "The angle whose tangent is x (in radians).",
+     "doc": [
+      "The angle whose tangent is x (in radians).",
+      "example: atan(0)  ←  0.0"
+     ],
+     "line": 158
+    },
+    {
+     "name": "atan2",
+     "usage": "atan2(y f64, x f64)",
+     "params": [
+      {
+       "name": "y",
+       "type": "f64"
+      },
+      {
+       "name": "x",
+       "type": "f64"
+      }
+     ],
+     "returns": "f64",
+     "summary": "The angle of the point (x, y) from the horizontal axis (in radians, between -pi and pi). The",
+     "doc": [
+      "The angle of the point (x, y) from the horizontal axis (in radians, between -pi and pi). The",
+      "order is y then x.",
+      "example: atan2(1, 1)  ←  0.7853981633974483"
+     ],
+     "line": 164
+    },
+    {
+     "name": "to_radians",
+     "usage": "to_radians(degrees f64)",
+     "params": [
+      {
+       "name": "degrees",
+       "type": "f64"
+      }
+     ],
+     "returns": "f64",
+     "summary": "Turns degrees into radians.",
+     "doc": [
+      "Turns degrees into radians.",
+      "example: to_radians(180)  ←  3.141592653589793"
+     ],
+     "line": 169
+    },
+    {
+     "name": "to_degrees",
+     "usage": "to_degrees(radians f64)",
+     "params": [
+      {
+       "name": "radians",
+       "type": "f64"
+      }
+     ],
+     "returns": "f64",
+     "summary": "Turns radians into degrees.",
+     "doc": [
+      "Turns radians into degrees.",
+      "example: to_degrees(pi)  ←  180.0"
+     ],
+     "line": 174
+    },
+    {
+     "name": "log",
+     "usage": "log(x f64)",
+     "params": [
+      {
+       "name": "x",
+       "type": "f64"
+      }
+     ],
+     "returns": "f64",
+     "summary": "The natural logarithm. A non-positive number: runtime error.",
+     "doc": [
+      "The natural logarithm. A non-positive number: runtime error.",
+      "example: log(1)  ←  0.0"
+     ],
+     "line": 179
+    },
+    {
+     "name": "log10",
+     "usage": "log10(x f64)",
+     "params": [
+      {
+       "name": "x",
+       "type": "f64"
+      }
+     ],
+     "returns": "f64",
+     "summary": "The logarithm to base 10. A non-positive number: runtime error.",
+     "doc": [
+      "The logarithm to base 10. A non-positive number: runtime error.",
+      "example: log10(100)  ←  2.0"
+     ],
+     "line": 186
+    },
+    {
+     "name": "log2",
+     "usage": "log2(x f64)",
+     "params": [
+      {
+       "name": "x",
+       "type": "f64"
+      }
+     ],
+     "returns": "f64",
+     "summary": "The logarithm to base 2. A non-positive number: runtime error.",
+     "doc": [
+      "The logarithm to base 2. A non-positive number: runtime error.",
+      "example: log2(8)  ←  3.0"
+     ],
+     "line": 193
+    },
+    {
+     "name": "exp",
+     "usage": "exp(x f64)",
+     "params": [
+      {
+       "name": "x",
+       "type": "f64"
+      }
+     ],
+     "returns": "f64",
+     "summary": "Euler's number raised to x.",
+     "doc": [
+      "Euler's number raised to x.",
+      "example: exp(0)  ←  1.0"
+     ],
+     "line": 200
+    },
+    {
+     "name": "gcd",
+     "usage": "gcd(a i64, b i64)",
+     "params": [
+      {
+       "name": "a",
+       "type": "i64"
+      },
+      {
+       "name": "b",
+       "type": "i64"
+      }
+     ],
+     "returns": "i64",
+     "summary": "The greatest common divisor of two integers (the sign is dropped; zero with n gives n).",
+     "doc": [
+      "The greatest common divisor of two integers (the sign is dropped; zero with n gives n).",
+      "example: gcd(-12, 18)  ←  6",
+      "example: gcd(0, 5)  ←  5"
+     ],
+     "line": 206
+    },
+    {
+     "name": "lcm",
+     "usage": "lcm(a i64, b i64)",
+     "params": [
+      {
+       "name": "a",
+       "type": "i64"
+      },
+      {
+       "name": "b",
+       "type": "i64"
+      }
+     ],
+     "returns": "i64",
+     "summary": "The least common multiple of two integers (zero if either is zero).",
+     "doc": [
+      "The least common multiple of two integers (zero if either is zero).",
+      "example: lcm(4, 6)  ←  12"
+     ],
+     "line": 217
+    },
+    {
+     "name": "is_nan",
+     "usage": "is_nan(x f64)",
+     "params": [
+      {
+       "name": "x",
+       "type": "f64"
+      }
+     ],
+     "returns": "bool",
+     "summary": "Is the value \"not a number\" (the result of an undefined operation such as 0.0 / 0.0)?",
+     "doc": [
+      "Is the value \"not a number\" (the result of an undefined operation such as 0.0 / 0.0)?",
+      "example: is_nan(1.5)  ←  false"
+     ],
+     "line": 224
+    },
+    {
+     "name": "is_inf",
+     "usage": "is_inf(x f64)",
+     "params": [
+      {
+       "name": "x",
+       "type": "f64"
+      }
+     ],
+     "returns": "bool",
+     "summary": "Is the value infinite (positive or negative)?",
+     "doc": [
+      "Is the value infinite (positive or negative)?",
+      "example: is_inf(1.5)  ←  false",
+      "example: is_inf(1.0 / 0.0)  ←  true"
+     ],
+     "line": 230
+    },
+    {
+     "name": "format_float",
+     "usage": "format_float(x f64, places i64, a allocator)",
+     "params": [
+      {
+       "name": "x",
+       "type": "f64"
+      },
+      {
+       "name": "places",
+       "type": "i64"
+      },
+      {
+       "name": "a",
+       "type": "allocator"
+      }
+     ],
+     "returns": "str",
+     "summary": "The fraction as text with a fixed number of places after the point (0 to 100), rounded to the",
+     "doc": [
+      "The fraction as text with a fixed number of places after the point (0 to 100), rounded to the",
+      "nearest value; places outside that range: runtime error.",
+      "The rounding is of the value actually stored (binary), and on an exact tie to the even digit:",
+      "format_float(0.125, 2) gives 0.12, and format_float(2.675, 2) gives 2.67 because 2.675 is stored",
+      "slightly below it. The result fills the places with zeros: format_float(2, 3) gives 2.000.",
+      "example: format_float(3.14159, 2)  ←  3.14",
+      "example: format_float(2, 3)  ←  2.000",
+      "example: format_float(-1234.5678, 1)  ←  -1234.6",
+      "example: format_float(0.125, 2)  ←  0.12",
+      "example: format_float(2.5, 0)  ←  2",
+      "The text comes from the allocator `a` if passed, otherwise from the default."
+     ],
+     "line": 246
+    },
+    {
+     "name": "format_int",
+     "usage": "format_int(n i64, width i64, zeros bool, a allocator)",
+     "params": [
+      {
+       "name": "n",
+       "type": "i64"
+      },
+      {
+       "name": "width",
+       "type": "i64"
+      },
+      {
+       "name": "zeros",
+       "type": "bool"
+      },
+      {
+       "name": "a",
+       "type": "allocator"
+      }
+     ],
+     "returns": "str",
+     "summary": "The integer as text in a width of at least `width` characters (0 to 100): padded on the left with",
+     "doc": [
+      "The integer as text in a width of at least `width` characters (0 to 100): padded on the left with",
+      "spaces, or with zeros after the sign when `zeros` is true. A number longer than the width is left",
+      "as it is; a width outside the range is a runtime error (since 0.8.0).",
+      "example: format_int(42, 5, true)  ←  00042",
+      "example: format_int(-7, 4, true)  ←  -007",
+      "example: format_int(123456, 3, true)  ←  123456",
+      "The text comes from the allocator `a` if passed, otherwise from the default."
+     ],
+     "line": 258
+    }
+   ],
+   "structs": [],
+   "constants": [
+    {
+     "name": "pi",
+     "type": "f64",
+     "summary": "The ratio of a circle's circumference to its diameter.",
+     "doc": [
+      "The ratio of a circle's circumference to its diameter.",
+      "example: pi  ←  3.141592653589793"
+     ],
+     "line": 32
+    },
+    {
+     "name": "e",
+     "type": "f64",
+     "summary": "The base of the natural logarithm (Euler's number).",
+     "doc": [
+      "The base of the natural logarithm (Euler's number).",
+      "example: e  ←  2.718281828459045"
+     ],
+     "line": 36
+    }
+   ]
+  },
+  "os": {
+   "module": "os",
+   "functions": [
+    {
+     "name": "args",
+     "usage": "args(a allocator)",
+     "params": [
+      {
+       "name": "a",
+       "type": "allocator"
+      }
+     ],
+     "returns": "list[str]",
+     "summary": "The command-line arguments given to the program, without the program's name. An empty list when",
+     "doc": [
+      "The command-line arguments given to the program, without the program's name. An empty list when",
+      "nothing was given.",
+      "The strings are views over the arguments themselves (not copied, not freed); the list comes from",
+      "the allocator `a` if passed, otherwise from the default.",
+      "In a direct run they are what follows \"--\":  meem run program.me -- a b   and in a built file:",
+      "./program a b",
+      "example: len(args())  ←  0"
+     ],
+     "line": 54
+    },
+    {
+     "name": "env",
+     "usage": "env(name str)",
+     "params": [
+      {
+       "name": "name",
+       "type": "str"
+      }
+     ],
+     "returns": "str?",
+     "summary": "The value of an environment variable, or nil when it is not defined. A variable defined with an",
+     "doc": [
+      "The value of an environment variable, or nil when it is not defined. A variable defined with an",
+      "empty value gives an empty string, not nil.",
+      "The string is a view over the process's own environment (not copied, not freed).",
+      "example: env(\"NO_SUCH_VARIABLE_AT_ALL\") == nil  ←  true"
+     ],
+     "line": 61
+    },
+    {
+     "name": "exit",
+     "usage": "exit(code i64)",
+     "params": [
+      {
+       "name": "code",
+       "type": "i64"
+      }
+     ],
+     "returns": "void",
+     "summary": "Ends the program at once with the given exit code (0 is success). The code is between 0 and 255;",
+     "doc": [
+      "Ends the program at once with the given exit code (0 is success). The code is between 0 and 255;",
+      "anything else is a runtime error.",
+      "Everything printed before it is written out. A --debug-mem report is not printed after such an end.",
+      "usage: exit(2)"
+     ],
+     "line": 68
+    },
+    {
+     "name": "time",
+     "usage": "time()",
+     "params": [],
+     "returns": "f64",
+     "summary": "The time now: the seconds since the start of 1970 (UTC) with their fraction. A wall clock: it may",
+     "doc": [
+      "The time now: the seconds since the start of 1970 (UTC) with their fraction. A wall clock: it may",
+      "be adjusted and jump, so to measure a duration use monotonic.",
+      "example: time() > 1700000000.0  ←  true"
+     ],
+     "line": 76
+    },
+    {
+     "name": "monotonic",
+     "usage": "monotonic()",
+     "params": [],
+     "returns": "f64",
+     "summary": "A steady clock in seconds for measuring durations: it never goes backwards and is not affected by",
+     "doc": [
+      "A steady clock in seconds for measuring durations: it never goes backwards and is not affected by",
+      "adjusting the system clock. Its value alone means nothing; the meaning is in the difference",
+      "between two readings:  start = monotonic()  then  monotonic() - start",
+      "example: monotonic() >= 0.0  ←  true"
+     ],
+     "line": 83
+    },
+    {
+     "name": "now",
+     "usage": "now()",
+     "params": [],
+     "returns": "DateTime",
+     "summary": "The date now in the machine's local time (the zone from the TZ environment variable, otherwise",
+     "doc": [
+      "The date now in the machine's local time (the zone from the TZ environment variable, otherwise",
+      "from the system setting). The Gregorian calendar.",
+      "example: now().year >= 2026  ←  true"
+     ],
+     "line": 89
+    },
+    {
+     "name": "format_date",
+     "usage": "format_date(d DateTime, a allocator)",
+     "params": [
+      {
+       "name": "d",
+       "type": "DateTime"
+      },
+      {
+       "name": "a",
+       "type": "allocator"
+      }
+     ],
+     "returns": "str",
+     "summary": "The date as text in local ISO 8601 with no time zone: year-month-day then T and",
+     "doc": [
+      "The date as text in local ISO 8601 with no time zone: year-month-day then T and",
+      "hour:minute:second, two digits for every part after the year (since 0.8.0). The text comes from",
+      "the allocator `a` if passed, otherwise from the default.",
+      "example: format_date(DateTime(2026, 3, 7, 9, 5, 0))  ←  2026-03-07T09:05:00"
+     ],
+     "line": 108
+    },
+    {
+     "name": "sleep",
+     "usage": "sleep(milliseconds i64)",
+     "params": [
+      {
+       "name": "milliseconds",
+       "type": "i64"
+      }
+     ],
+     "returns": "void",
+     "summary": "Waits for a duration in milliseconds and then the program carries on (since 0.8.0). 0 does not",
+     "doc": [
+      "Waits for a duration in milliseconds and then the program carries on (since 0.8.0). 0 does not",
+      "wait; a negative duration is a runtime error. A signal that interrupts the wait does not shorten",
+      "it: what is left of it is waited out.",
+      "usage: sleep(250)"
+     ],
+     "line": 128
+    },
+    {
+     "name": "last_error",
+     "usage": "last_error()",
+     "params": [],
+     "returns": "error",
+     "summary": "The standard error matching the last error from a C function (errno), with the system's number",
+     "doc": [
+      "The standard error matching the last error from a C function (errno), with the system's number",
+      "and its description (read with errno(e)), since 0.14.0:",
+      "NotFound, PermissionDenied, AlreadyExists, NotAFile, NotADirectory, OutOfMemory, and anything",
+      "else is SystemFailure. Call it right after an `extern` function failed, before any print or",
+      "allocation (either may overwrite errno).",
+      "usage: f = fopen(path, \"r\")  then  if f == nil: return os.last_error() with \"fopen \", path"
+     ],
+     "line": 144
+    }
+   ],
+   "structs": [
+    {
+     "name": "DateTime",
+     "summary": "The local date and time in parts: the year (2026), the month (1 to 12), the day (1 to 31), the",
+     "doc": [
+      "The local date and time in parts: the year (2026), the month (1 to 12), the day (1 to 31), the",
+      "hour (0 to 23), the minute (0 to 59), and the second (0 to 60, sixty for a leap second)."
+     ],
+     "line": 39,
+     "fields": [
+      {
+       "name": "year",
+       "type": "i64",
+       "has_default": false
+      },
+      {
+       "name": "month",
+       "type": "i64",
+       "has_default": false
+      },
+      {
+       "name": "day",
+       "type": "i64",
+       "has_default": false
+      },
+      {
+       "name": "hour",
+       "type": "i64",
+       "has_default": false
+      },
+      {
+       "name": "minute",
+       "type": "i64",
+       "has_default": false
+      },
+      {
+       "name": "second",
+       "type": "i64",
+       "has_default": false
+      }
+     ]
+    }
+   ],
+   "constants": []
+  },
+  "path": {
+   "module": "path",
+   "functions": [
+    {
+     "name": "join",
+     "usage": "join(first str, second str, a allocator)",
+     "params": [
+      {
+       "name": "first",
+       "type": "str"
+      },
+      {
+       "name": "second",
+       "type": "str"
+      },
+      {
+       "name": "a",
+       "type": "allocator"
+      }
+     ],
+     "returns": "str",
+     "summary": "The two paths joined by one separator: a \"/\" between them unless the first already ends in one.",
+     "doc": [
+      "The two paths joined by one separator: a \"/\" between them unless the first already ends in one.",
+      "A second path that is absolute (starts with \"/\") is returned on its own, and an empty first path",
+      "returns the second. The text comes from the allocator `a` if passed, otherwise from the default.",
+      "example: join(\"data\", \"log.txt\")  ←  data/log.txt",
+      "example: join(\"data/\", \"log.txt\")  ←  data/log.txt",
+      "example: join(\"data\", \"/tmp/x\")  ←  /tmp/x"
+     ],
+     "line": 28
+    },
+    {
+     "name": "file_name",
+     "usage": "file_name(p str)",
+     "params": [
+      {
+       "name": "p",
+       "type": "str"
+      }
+     ],
+     "returns": "str?",
+     "summary": "The last part of the path, after the last \"/\": the whole path when it holds no separator, and nil",
+     "doc": [
+      "The last part of the path, after the last \"/\": the whole path when it holds no separator, and nil",
+      "when it ends in one (since 0.12.0; it used to be the empty string).",
+      "example: file_name(\"data/2026/log.txt\")  ←  log.txt",
+      "example: file_name(\"log.txt\")  ←  log.txt",
+      "example: file_name(\"data/\") == nil  ←  true"
+     ],
+     "line": 40
+    },
+    {
+     "name": "dir_name",
+     "usage": "dir_name(p str)",
+     "params": [
+      {
+       "name": "p",
+       "type": "str"
+      }
+     ],
+     "returns": "str?",
+     "summary": "The directory: what comes before the last \"/\", nil when the path holds no separator (since",
+     "doc": [
+      "The directory: what comes before the last \"/\", nil when the path holds no separator (since",
+      "0.12.0; it used to be the empty string), and \"/\" for a path at the root.",
+      "example: dir_name(\"data/2026/log.txt\")  ←  data/2026",
+      "example: dir_name(\"/log.txt\")  ←  /",
+      "example: dir_name(\"log.txt\") == nil  ←  true"
+     ],
+     "line": 51
+    },
+    {
+     "name": "extension",
+     "usage": "extension(p str)",
+     "params": [
+      {
+       "name": "p",
+       "type": "str"
+      }
+     ],
+     "returns": "str?",
+     "summary": "The file name's extension with its dot: from the last \".\" in the last part; nil when that part",
+     "doc": [
+      "The file name's extension with its dot: from the last \".\" in the last part; nil when that part",
+      "holds no dot, or the dot is its first character (a hidden file such as .bashrc), or the path ends",
+      "in a separator (since 0.12.0; it used to be the empty string).",
+      "example: extension(\"images/trip.png\")  ←  .png",
+      "example: extension(\"backup.tar.gz\")  ←  .gz",
+      "example: extension(\".bashrc\") == nil  ←  true"
+     ],
+     "line": 65
+    }
+   ],
+   "structs": [],
+   "constants": []
+  },
+  "random": {
+   "module": "random",
+   "functions": [
+    {
+     "name": "seed",
+     "usage": "seed(n i64)",
+     "params": [
+      {
+       "name": "n",
+       "type": "i64"
+      }
+     ],
+     "returns": "void",
+     "summary": "Fixes the generator's seed: what is drawn after it is one known sequence for that seed. Call it",
+     "doc": [
+      "Fixes the generator's seed: what is drawn after it is one known sequence for that seed. Call it",
+      "once at the start of the program for results that repeat.",
+      "usage: seed(42)"
+     ],
+     "line": 17
+    },
+    {
+     "name": "randint",
+     "usage": "randint(from_ i64, to i64)",
+     "params": [
+      {
+       "name": "from_",
+       "type": "i64"
+      },
+      {
+       "name": "to",
+       "type": "i64"
+      }
+     ],
+     "returns": "i64",
+     "summary": "A random integer between `from_` and `to`, **both included**, each value equally likely.",
+     "doc": [
+      "A random integer between `from_` and `to`, **both included**, each value equally likely.",
+      "`from_` greater than `to` is a runtime error.",
+      "(Unlike range(from_, to), which excludes its end: for a random index in a list write",
+      "randint(0, len(items) - 1).)",
+      "example: randint(5, 5)  ←  5"
+     ],
+     "line": 25
+    },
+    {
+     "name": "float",
+     "usage": "float()",
+     "params": [],
+     "returns": "f64",
+     "summary": "A random fraction greater than or equal to 0 and less than 1, with the full precision of the",
+     "doc": [
+      "A random fraction greater than or equal to 0 and less than 1, with the full precision of the",
+      "fraction (53 bits).",
+      "example: float() < 1.0  ←  true"
+     ],
+     "line": 33
+    }
+   ],
+   "structs": [],
+   "constants": []
+  }
+ }
+}

@@ -22,6 +22,7 @@ async function main(): Promise<void> {
         "--skip-release-notes",
         "--no-sandbox",
         "--disable-gpu",
+        "--disable-dev-shm-usage", // /dev/shm is 64 MB in a container
         `--user-data-dir=${userDataDir}`,
         `--extensions-dir=${path.join(userDataDir, "extensions")}`,
       ],
