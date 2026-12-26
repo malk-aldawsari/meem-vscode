@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { complete, Item, ItemKind } from "./language/query";
+import { complete, hover, Item, ItemKind, signatureHelp } from "./language/query";
 import { LanguageService } from "./service";
 
 const SELECTOR: vscode.DocumentSelector = { language: "meem", scheme: "file" };
@@ -47,5 +47,39 @@ export function registerFeatures(service: LanguageService): vscode.Disposable[] 
       },
       "."
     ),
+    vscode.languages.registerSignatureHelpProvider(
+      SELECTOR,
+      {
+        provideSignatureHelp(doc, position) {
+          const found = signatureHelp(service.project, doc.fileName, doc.offsetAt(position));
+          if (!found) {
+            return undefined;
+          }
+          const help = new vscode.SignatureHelp();
+          help.signatures = found.signatures.map((s) => {
+            const info = new vscode.SignatureInformation(s.label, s.doc ? new vscode.MarkdownString(s.doc) : undefined);
+            info.parameters = s.params.map((p) => new vscode.ParameterInformation(p));
+            return info;
+          });
+          help.activeSignature = found.active;
+          help.activeParameter = found.activeParam;
+          return help;
+        },
+      },
+      { triggerCharacters: ["(", ","], retriggerCharacters: [")", "="] }
+    ),
+    vscode.languages.registerHoverProvider(SELECTOR, {
+      provideHover(doc, position) {
+        const found = hover(service.project, doc.fileName, doc.offsetAt(position));
+        if (!found) {
+          return undefined;
+        }
+        const text = new vscode.MarkdownString().appendCodeblock(found.code, "meem");
+        if (found.doc) {
+          text.appendMarkdown(`\n${found.doc}`);
+        }
+        return new vscode.Hover(text, new vscode.Range(doc.positionAt(found.start), doc.positionAt(found.end)));
+      },
+    }),
   ];
 }

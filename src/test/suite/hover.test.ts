@@ -1,0 +1,166 @@
+import * as assert from "assert";
+import * as path from "path";
+import * as vscode from "vscode";
+import { COMPILER, activate, at, closeAll, open, project, until, useCompiler } from "../helpers";
+
+const LIB = `/// A point on the plane.
+struct Point:
+    x i64
+    /// Grows downwards.
+    y i64 = 0
+
+enum Shape:
+    circle(radius f64)
+    empty
+
+/// Moves a point.
+/// The caller's point changes.
+func move(p &Point, by i64):
+    p.x = p.x + by
+
+func largest[T](a T, b T) T:
+    if a > b:
+        return a
+    return b
+`;
+
+const MAIN = `import fs
+import lib
+
+/// How many times.
+const TIMES = 3
+
+func apply(f func(i64, str) bool, n i64) bool:
+    return f(n, "a")
+
+func main():
+    here = lib.Point(1, y = 2)
+    lib.move(&here, TIMES)
+    here.move(5)
+    text, err = fs.read_file("a.txt")
+    big = lib.largest(1.5, 2.5)
+    s = lib.Shape.circle(2.0)
+    print("a, (b", len([1, 2]), text)
+    number, _ = parse("4", i64)
+    print(here.y, big, s, number, err)
+`;
+
+(COMPILER ? describe : describe.skip)("signature help and hover", function () {
+  this.timeout(60000);
+  let doc: vscode.TextDocument;
+
+  before(async () => {
+    const api = await activate();
+    await useCompiler(COMPILER);
+    await api.language.ready;
+    const dir = project({ "main.me": MAIN, "lib.me": LIB });
+    doc = (await open(path.join(dir, "main.me"))).document;
+  });
+  after(async () => {
+    await closeAll();
+    await useCompiler(undefined);
+  });
+
+  /** The signature at a place, as "label" with the active parameter in «». */
+  const signature = async (needle: string, delta: number, n = 0) => {
+    const help = await vscode.commands.executeCommand<vscode.SignatureHelp>(
+      "vscode.executeSignatureHelpProvider",
+      doc.uri,
+      at(doc, needle, n, delta)
+    );
+    const s = help?.signatures[help.activeSignature];
+    const span = s?.parameters[help.activeParameter]?.label as [number, number] | undefined;
+    return s && (span ? `${s.label.slice(0, span[0])}«${s.label.slice(...span)}»${s.label.slice(span[1])}` : s.label);
+  };
+
+  const hovers = async (needle: string, n = 0, delta = 1) => {
+    const all = await vscode.commands.executeCommand<vscode.Hover[]>("vscode.executeHoverProvider", doc.uri, at(doc, needle, n, delta));
+    return all.flatMap((h) => h.contents.map((c) => (c as vscode.MarkdownString).value)).join("\n");
+  };
+
+  it("shows the signature of a call, and which argument is being written", async () => {
+    assert.strictEqual(await signature("fs.read_file(", 13), "read_file(«path str», a allocator) (str, error?)");
+    assert.strictEqual(await signature("lib.move(&here, T", 9), "move(«p &Point», by i64)");
+    assert.strictEqual(await signature("lib.move(&here, T", 16), "move(p &Point, «by i64»)");
+    assert.strictEqual(await signature("lib.largest(1.5, 2", 17), "largest[T](a T, «b T») T");
+  });
+
+  it("knows structs and their named fields, enum members, and function values", async () => {
+    assert.strictEqual(await signature("lib.Point(1, y", 10), "Point(«x i64», y i64 = 0)");
+    assert.strictEqual(await signature("y = 2", 4), "Point(x i64, «y i64 = 0»)");
+    assert.strictEqual(await signature("Shape.circle(", 13), "Shape.circle(«radius f64»)");
+    assert.strictEqual(await signature('f(n, "a")', 5), "f(i64, «str») bool");
+  });
+
+  it("knows built-ins, nested calls, and value.fn()", async () => {
+    assert.strictEqual(await signature('parse("4", ', 11), "parse(text, «type»)");
+    assert.strictEqual(await signature("len([1, 2]", 8), "len(«collection») i64");
+    assert.match((await signature('print("a, (b", l', 15))!, /^print\(value, «value»/);
+    assert.strictEqual(await signature("here.move(", 10), "move(p &Point, «by i64»)");
+  });
+
+  it("is quiet where a function is defined, and in a plain bracket", async () => {
+    assert.strictEqual(await signature("func main(", 10), undefined);
+    assert.strictEqual(await signature("func apply(", 11), undefined);
+  });
+
+  it("works on a call that is still being written", async () => {
+    const dir = project({ "t.me": "import math\n\nfunc main():\n    print(1)\n    x = math.pow\n" });
+    const editor = await open(path.join(dir, "t.me"));
+    const end = at(editor.document, "math.pow", 0, 8);
+    editor.selection = new vscode.Selection(end, end);
+    await vscode.commands.executeCommand("type", { text: "(" });
+    const help = await until("the signature", async () => {
+      const h = await vscode.commands.executeCommand<vscode.SignatureHelp>(
+        "vscode.executeSignatureHelpProvider",
+        editor.document.uri,
+        editor.selection.active,
+        "("
+      );
+      return h?.signatures.length ? h : undefined;
+    });
+    assert.strictEqual(help.signatures[0].label, "pow(base f64, exponent f64) f64");
+    await vscode.commands.executeCommand("workbench.action.files.revert");
+    await open(doc.fileName);
+  });
+
+  it("hover shows a function's signature and its /// documentation", async () => {
+    const move = await hovers("move(&here");
+    assert.match(move, /func move\(p &Point, by i64\)/);
+    assert.match(move, /Moves a point\./);
+    assert.match(move, /The caller's point changes\./);
+    const read = await hovers("read_file");
+    assert.match(read, /func read_file\(path str, a allocator\) \(str, error\?\)/);
+    assert.match(read, /whole content of the file/);
+  });
+
+  it("hover shows the type of variables, parameters, fields and constants", async () => {
+    assert.match(await hovers("here = "), /\bhere Point\b/);
+    assert.match(await hovers("text, err"), /\btext str\b/);
+    assert.match(await hovers("err = fs"), /\berr error\?/);
+    assert.match(await hovers("big = "), /\bbig f64\b/);
+    assert.match(await hovers("number, _"), /\bnumber i64\b/);
+    assert.match(await hovers("n, \"a\"", 0, 0), /\bn i64\b/);
+    const y = await hovers("here.y", 0, 5);
+    assert.match(y, /Point\.y i64/);
+    assert.match(y, /Grows downwards/);
+    const times = await hovers("TIMES)");
+    assert.match(times, /const TIMES i64 = 3/);
+    assert.match(times, /How many times/);
+  });
+
+  it("hover shows structs, enum members, modules, built-ins and keywords", async () => {
+    const point = await hovers("Point(1");
+    assert.match(point, /struct Point:\n {4}x i64\n {4}y i64 = 0/);
+    assert.match(point, /A point on the plane/);
+    assert.match(await hovers("circle("), /Shape\.circle\(radius f64\)/);
+    assert.match(await hovers("lib.move", 0, 1), /module lib/);
+    assert.match(await hovers("len("), /len\(collection\)/);
+    assert.match(await hovers("return f"), /return/);
+  });
+
+  it("hover says nothing in a string or a comment", async () => {
+    assert.strictEqual(await hovers("a, (b"), "");
+    assert.strictEqual(await hovers("How many times"), "");
+  });
+});
