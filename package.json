@@ -62,6 +62,12 @@
         "path": "./syntaxes/meem.tmLanguage.json"
       }
     ],
+    "snippets": [
+      {
+        "language": "meem",
+        "path": "./snippets/meem.json"
+      }
+    ],
     "commands": [
       {
         "command": "meem.run",

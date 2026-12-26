@@ -43,13 +43,21 @@ export interface Overlay {
   content: string;
 }
 
-export function runCheck(compiler: string, file: string, overlays: Overlay[] = [], signal?: AbortSignal): Promise<CheckResult> {
-  const args = ["--check", "--json", file];
+export interface CheckOptions {
+  /** Content to use for the checked file itself: `--overlay` covers imported files only. */
+  text?: string;
+  overlays?: Overlay[];
+  signal?: AbortSignal;
+}
+
+export function runCheck(compiler: string, file: string, options: CheckOptions = {}): Promise<CheckResult> {
+  const { text, overlays = [], signal } = options;
+  const args = ["--check", "--json", ...(text === undefined ? [] : ["--stdin"]), file];
   for (const o of overlays) {
     args.push("--overlay", `${o.path}=${o.content}`);
   }
   return new Promise((resolve, reject) => {
-    execFile(
+    const child = execFile(
       compiler,
       args,
       { cwd: path.dirname(file), timeout: 60000, maxBuffer: 64 * 1024 * 1024, signal },
@@ -67,6 +75,10 @@ export function runCheck(compiler: string, file: string, overlays: Overlay[] = [
         reject(err && !stderr ? err : new Error(stderr.trim() || "the compiler's check printed no JSON"));
       }
     );
+    if (text !== undefined) {
+      child.stdin?.on("error", () => undefined); // it exited early; the callback says why
+      child.stdin?.end(text);
+    }
   });
 }
 

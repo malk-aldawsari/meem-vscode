@@ -7,6 +7,8 @@ async function main(): Promise<void> {
   const extensionDevelopmentPath = path.resolve(__dirname, "../../");
   const extensionTestsPath = path.resolve(__dirname, "./suite/index");
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "meem-vscode-user-"));
+  const workspace = path.join(userDataDir, "workspace");
+  fs.mkdirSync(workspace);
   const version = process.env.VSCODE_TEST_VERSION || "stable";
   try {
     // MEEM_TEST_EDITOR: another build of the editor (VSCodium) instead of a downloaded VS Code.
@@ -16,6 +18,7 @@ async function main(): Promise<void> {
       extensionDevelopmentPath,
       extensionTestsPath,
       launchArgs: [
+        workspace,
         "--disable-extensions",
         "--disable-workspace-trust",
         "--skip-welcome",

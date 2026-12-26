@@ -1,5 +1,10 @@
 import * as vscode from "vscode";
-import { complete, hover, Item, ItemKind, signatureHelp } from "./language/query";
+import * as fs from "fs";
+import * as path from "path";
+import { complete, definition, hover, Item, ItemKind, signatureHelp } from "./language/query";
+import { rename, renameTarget } from "./language/rename";
+import { CompilerManager } from "./compiler";
+import { Change, newProblem } from "./renameCheck";
 import { LanguageService } from "./service";
 
 const SELECTOR: vscode.DocumentSelector = { language: "meem", scheme: "file" };
@@ -34,7 +39,66 @@ function completionItem(i: Item, bracketFollows: boolean): vscode.CompletionItem
   return out;
 }
 
-export function registerFeatures(service: LanguageService): vscode.Disposable[] {
+async function renameEdits(
+  service: LanguageService,
+  compilers: CompilerManager,
+  doc: vscode.TextDocument,
+  offset: number,
+  newName: string
+): Promise<vscode.WorkspaceEdit> {
+  const { version } = doc;
+  const files = new Set((await vscode.workspace.findFiles("**/*.me", "**/node_modules/**")).map((u) => u.fsPath));
+  // A file opened without its folder: look beside it, and at what else is open.
+  for (const d of vscode.workspace.textDocuments) {
+    if (d.languageId === "meem" && d.uri.scheme === "file") {
+      files.add(d.fileName);
+    }
+  }
+  const folder = path.dirname(doc.fileName);
+  for (const f of await fs.promises.readdir(folder)) {
+    if (f.endsWith(".me")) {
+      files.add(path.join(folder, f));
+    }
+  }
+  const { project } = service;
+  const result = rename(project, [...files], doc.fileName, offset, newName);
+  if ("error" in result) {
+    throw new Error(result.error);
+  }
+  const edit = new vscode.WorkspaceEdit();
+  const changes = new Map<string, Change>();
+  // From the end of each file backwards, so earlier offsets stay right.
+  for (const p of [...result.places].sort((a, b) => b.start - a.start)) {
+    const { lexed } = project.decls(p.file)!;
+    const c = changes.get(p.file) ?? { file: p.file, before: lexed.text, after: lexed.text };
+    c.after = c.after.slice(0, p.start) + newName + c.after.slice(p.end);
+    changes.set(p.file, c);
+    const open = await vscode.workspace.openTextDocument(p.file);
+    edit.replace(open.uri, new vscode.Range(open.positionAt(p.start), open.positionAt(p.end)), newName);
+  }
+  const compiler = changes.size ? await compilers.resolve(true) : undefined;
+  if (compiler) {
+    const unsaved = vscode.workspace.textDocuments
+      .filter((d) => d.languageId === "meem" && d.isDirty && d.uri.scheme === "file")
+      .map((d) => ({ file: d.fileName, text: d.getText() }));
+    const programs = result.related
+      .filter((f) => !changes.has(f))
+      .flatMap((file): Change[] => {
+        const text = project.decls(file)?.lexed.text;
+        return text === undefined ? [] : [{ file, before: text, after: text }];
+      });
+    const problem = await newProblem(compiler.path, [...changes.values()], programs, unsaved);
+    if (problem) {
+      throw new Error(`Renaming to '${newName}' would break the program (${problem}). Nothing was renamed.`);
+    }
+  }
+  if (doc.version !== version) {
+    throw new Error("The file changed while the rename was being checked. Try again.");
+  }
+  return edit;
+}
+
+export function registerFeatures(service: LanguageService, compilers: CompilerManager): vscode.Disposable[] {
   return [
     vscode.languages.registerCompletionItemProvider(
       SELECTOR,
@@ -68,6 +132,26 @@ export function registerFeatures(service: LanguageService): vscode.Disposable[] 
       },
       { triggerCharacters: ["(", ","], retriggerCharacters: [")", "="] }
     ),
+    vscode.languages.registerDefinitionProvider(SELECTOR, {
+      async provideDefinition(doc, position) {
+        const found = definition(service.project, doc.fileName, doc.offsetAt(position));
+        if (!found) {
+          return undefined;
+        }
+        const target = await vscode.workspace.openTextDocument(found.file);
+        return new vscode.Location(target.uri, new vscode.Range(target.positionAt(found.start), target.positionAt(found.end)));
+      },
+    }),
+    vscode.languages.registerRenameProvider(SELECTOR, {
+      prepareRename(doc, position) {
+        const found = renameTarget(service.project, doc.fileName, doc.offsetAt(position));
+        if ("error" in found) {
+          throw new Error(found.error);
+        }
+        return new vscode.Range(doc.positionAt(found.start), doc.positionAt(found.end));
+      },
+      provideRenameEdits: (doc, position, newName) => renameEdits(service, compilers, doc, doc.offsetAt(position), newName),
+    }),
     vscode.languages.registerHoverProvider(SELECTOR, {
       provideHover(doc, position) {
         const found = hover(service.project, doc.fileName, doc.offsetAt(position));

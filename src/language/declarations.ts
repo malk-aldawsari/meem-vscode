@@ -295,7 +295,8 @@ export function parseFile(path: string, text: string): FileDecls {
       c.next();
     }
     if (c.take("func")) {
-      const name = c.takeName();
+      // `func <(a grade, b grade) bool:` defines an operator, which has no name to look up.
+      const name = c.takeName() ?? (c.is("(", 1) ? c.next() : undefined);
       if (!name) {
         continue;
       }
@@ -306,7 +307,9 @@ export function parseFile(path: string, text: string): FileDecls {
       const p = params(c, line, tps, "parameter");
       sym.params = p.list;
       sym.ret = c.done || c.is(":") || c.is("as") ? VOID : useType(c, tps) ?? VOID;
-      out.symbols.push(sym);
+      if (name.kind === "ident") {
+        out.symbols.push(sym);
+      }
       const inner = extern ? [] : block(n);
       const last = inner[inner.length - 1] ?? line;
       const next = lines[n + inner.length + 1];

@@ -91,7 +91,7 @@ export class Checker implements vscode.Disposable {
       if (!compiler || controller.signal.aborted) {
         return;
       }
-      const result = await runCheck(compiler.path, doc.fileName, [], controller.signal);
+      const result = await runCheck(compiler.path, doc.fileName, { signal: controller.signal });
       if (!controller.signal.aborted) {
         this.publish(root, this.convert(doc, result));
       }

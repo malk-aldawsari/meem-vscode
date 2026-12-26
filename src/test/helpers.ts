@@ -36,9 +36,9 @@ export async function useCompiler(file: string | undefined): Promise<void> {
   await vscode.workspace.getConfiguration("meem").update("path", file, vscode.ConfigurationTarget.Global);
 }
 
-/** Writes files into a fresh folder and returns its real path. */
+/** Writes files into a fresh folder of the open workspace and returns its real path. */
 export function project(files: Record<string, string>): string {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "meem-proj-")));
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(vscode.workspace.workspaceFolders?.[0].uri.fsPath ?? os.tmpdir(), "proj-")));
   for (const [name, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
     fs.writeFileSync(path.join(dir, name), text);
