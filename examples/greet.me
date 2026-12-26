@@ -5,16 +5,13 @@ struct Greeting:
     text str
     times i64
 
-func main() void:
+func main():
     greetings list[Greeting] = [Greeting("Hello", 1), Greeting("مرحبا", 2)]
     closure free(greetings)
-    for g in greetings:
-        for i in range(0, g.times):
+    loop g in greetings:
+        loop i in range(0, g.times):
             print(g.text, ", Meem!")
     /* write a marker for the test */
     err = fs.write_file("result.txt", "ran ok")
     if err != nil:
         print("could not write: ", err)
-
-// Meem 0.19 runs top-level code; main() is called here.
-main()

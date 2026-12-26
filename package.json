@@ -2,7 +2,7 @@
   "name": "meem",
   "displayName": "Meem",
   "description": "Official Meem language support: syntax highlighting, one-click run and build, and the compiler installed for you.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "meemlang",
   "license": "Apache-2.0",
   "icon": "images/icon.png",
@@ -143,7 +143,7 @@
     "test": "node ./out/test/runTest.js",
     "test:grammar": "npm run compile && node ./out/test/grammar.standalone.js",
     "vscode:prepublish": "npm run compile",
-    "package": "vsce package --out meem-0.1.0.vsix"
+    "package": "vsce package --out meem-0.2.0.vsix"
   },
   "devDependencies": {
     "@types/mocha": "^10.0.10",

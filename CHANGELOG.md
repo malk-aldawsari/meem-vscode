@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0
+
+- The grammar is regenerated from compiler 0.20.1: `loop` is highlighted, and the words 0.20 removed (`for`, `while`, `global`, `trait`, `impl`, and the built-ins `substr` and `has`) no longer are.
+- The example program uses `func main():` and `loop`.
+
 ## 0.1.0
 
 First release.

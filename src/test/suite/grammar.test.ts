@@ -19,6 +19,7 @@ const SAMPLE = [
   "    if total >= 10 and name != nil:",
   "        print(len(name), true)",
   "    else:",
+  "    loop i in range(0, 3):",
   "        عدد = 3",
 ].join("\n");
 
@@ -43,6 +44,8 @@ describe("grammar (generated from meem --list-keywords --json)", () => {
   expect("return", "keyword.control.meem");
   expect("if", "keyword.control.meem");
   expect("else", "keyword.control.meem");
+  expect("loop", "keyword.control.meem");
+  expect("in", "keyword.control.meem");
   expect("and", "keyword.operator.logical.meem");
   expect("i64", "storage.type.primitive.meem");
   expect("f64", "storage.type.primitive.meem");
@@ -66,6 +69,13 @@ describe("grammar (generated from meem --list-keywords --json)", () => {
     const last = lines[lines.length - 1];
     const name = last.find((t) => t.text.includes("عدد"));
     assert.ok(name && name.scopes.length === 1, JSON.stringify(last));
+  });
+
+  it("the loops removed in 0.20 (for, while) are not keywords", async () => {
+    for (const word of ["for", "while"]) {
+      const [line] = await tokenize(`${word} x`);
+      assert.ok(line.every((t) => t.scopes.length === 1), JSON.stringify(line));
+    }
   });
 
   it("a keyword inside a longer name is not highlighted", async () => {

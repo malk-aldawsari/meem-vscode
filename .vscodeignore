@@ -16,3 +16,4 @@ PUBLISHING.md
 **/*.ts
 images/screenshot-*.png
 examples/**
+*.sha256
