@@ -54,6 +54,7 @@ class FakeReleases {
     const script = [
       "#!/bin/sh",
       `if [ "$1" = "--version" ]; then echo '{"name": "meem", "version": "${version}"}'; exit 0; fi`,
+      `case "$1" in --*) exit 1;; esac`, // checks and questions about the language
       `echo "${version}: $*" >> '${this.logFile}'`,
     ].join("\n");
     fs.writeFileSync(path.join(stage, top, "meem"), script + "\n", { mode: 0o755 });

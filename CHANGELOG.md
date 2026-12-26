@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- **Errors in the editor**: a file is checked with `meem --check --json` when it is opened or saved. New setting `meem.checkOnSave`.
+- **Completion** of keywords, types, built-ins, the standard library after a dot, and the names of the current file and of the files it imports, struct fields included.
+- **Signature help** and **hover**, with types and `///` documentation.
+- **Go to definition** (`F12`) and **rename** (`F2`) across the project; the compiler checks a rename before it is applied.
+- **Snippets** for `func main`, `func`, `loop`, `if err != nil`, `struct` and `match`.
+
 ## 0.2.0
 
 - The grammar is regenerated from compiler 0.20.1: `loop` is highlighted, and the words 0.20 removed (`for`, `while`, `global`, `trait`, `impl`, and the built-ins `substr` and `has`) no longer are.

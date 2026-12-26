@@ -1,13 +1,25 @@
 # Meem for Visual Studio Code
 
-Official support for the [Meem](https://meemlang.org) programming language: syntax highlighting, a ▶ button that runs the current file, a build command, and the compiler downloaded and installed for you.
+Official support for the [Meem](https://meemlang.org) programming language: the compiler's errors in the editor, completion, signatures and documentation, go to definition, rename, a ▶ button that runs the current file, and the compiler downloaded and installed for you.
 
-![Running a Meem program with the ▶ button](images/screenshot-run.png)
+![An error underlined in the editor, with its message and number](images/screenshot-errors.png)
 
 ## Features
 
-- **Syntax highlighting** for `.me` files: keywords, types, constants, built-in functions, strings and their escapes, numbers (decimal, `0x` hex, `0b` binary, exponents), and `//`, `///` (doc) and nested `/* */` comments. The keyword lists are generated from the compiler itself (`meem --list-keywords --json`), so they match the language exactly.
-- **Editing**: comment toggling, bracket matching and auto-closing, and automatic indentation after a line that ends with `:`.
+- **Errors as you save**: a file is checked by the compiler when it is opened or saved, and each error is underlined at its place with its message, its hint and its number (`E0138`). An error in an imported file is shown in that file.
+- **Completion**: keywords, types and built-ins; the functions of the standard library after a dot (`fs.`, `math.`, ...); and the functions, variables, structs and their fields, enums and errors of the current file and the files it imports, saved or not.
+
+  ![Completion after fs.](images/screenshot-completion.png)
+
+- **Signatures and hover**: writing `(` shows the parameters and which one you are at; pointing at a name shows its type or signature and the `///` documentation above it.
+
+  ![The signature of a call](images/screenshot-signature.png)
+
+  ![A function's signature and documentation on hover](images/screenshot-hover.png)
+
+- **Go to definition** (`F12`), into imported files and the standard library too, and **rename** (`F2`) across the project. A rename is refused, with the reason, when a use of the name cannot be understood, when the new name is taken, or when the compiler finds that it would break the program.
+- **Snippets**: `main`, `func`, `loop` (over items, `loop range`, `loop while`), `iferr`, `valerr`, `struct` and `match`.
+- **Syntax highlighting**, comment toggling, bracket matching, and indentation after a line that ends with `:`. The keyword lists are generated from the compiler itself (`meem --list-keywords --json`).
 - **Run** (▶ in the editor title bar, or `Ctrl+F5`): saves the file and runs it in the integrated terminal, from the file's own directory. The extension checks the installed compiler's version and uses the right command: `meem file.me` before 0.20, `meem run file.me` from 0.20 on.
 - **Build** (the ▶ menu, or **Meem: Build Executable**): `meem build file.me`, a standalone executable beside the source.
 - **Compiler installation**: on first use, when no compiler is found, the extension downloads the latest official release from [GitHub](https://github.com/Malk-Aldawsari/meem-compiler/releases), verifies its SHA-256 checksum, and unpacks it into the extension's private storage. Nothing is installed system-wide. **Meem: Install/Update Compiler** fetches a newer release at any time.
@@ -16,13 +28,14 @@ Official support for the [Meem](https://meemlang.org) programming language: synt
 
 ## Requirements
 
-The Meem compiler runs on **Linux x86_64** only for now. On other systems the extension still highlights Meem code, and says plainly that the compiler cannot be installed there. The download needs `tar` with xz support, which every mainstream Linux distribution has.
+The Meem compiler runs on **Linux x86_64** only for now. On other systems the extension still highlights, completes and renames, and says plainly that the compiler cannot be installed there; errors come from the compiler, so they are not shown. The download needs `tar` with xz support, which every mainstream Linux distribution has.
 
 ## Settings
 
 | Setting | Default | Meaning |
 |---|---|---|
 | `meem.path` | empty | Path to a `meem` compiler you installed yourself. It takes precedence over everything else. |
+| `meem.checkOnSave` | `true` | Check a file with the compiler when it is opened or saved. |
 | `meem.autoInstall` | `true` | On first use, download the latest release when no compiler is found. |
 
 The compiler is looked up in this order: `meem.path`, then the one the extension installed, then `meem` on your `PATH`.
@@ -36,6 +49,12 @@ The compiler is looked up in this order: `meem.path`, then the one the extension
 | **Meem: Install/Update Compiler** | Download, verify and install the latest compiler release. |
 | **Meem: Show Compiler Version** | Which compiler is in use, its version and where it came from. |
 
+## Limits
+
+- Errors describe the saved file; they are refreshed on save, not on every key.
+- The compiler does not report the types of names, so hover works them out itself. Where it cannot, it shows the name without a type.
+- A file with definitions and no `func main()` is taken for a library, and is not asked for one.
+
 ## Development
 
 ```sh
@@ -43,8 +62,8 @@ npm install
 npm run compile
 npm run test:grammar            # grammar and unit tests, no VS Code needed
 npm test                        # the full suite inside VS Code (needs a display, or Xvfb)
-npm run generate-grammar        # regenerate the grammar from `meem` on PATH (or MEEM=/path/to/meem)
-npm run package                 # meem-0.2.0.vsix
+npm run generate-grammar        # regenerate the grammar and data/language.json from `meem` on PATH (or MEEM=/path/to/meem)
+npm run package                 # meem-0.3.0.vsix
 ```
 
 The full suite runs headless in a container (see `docker/`):
@@ -54,7 +73,12 @@ podman build -t meem-vscode-test -f docker/Containerfile docker
 podman run --rm --userns=keep-id -v "$PWD":/work:Z meem-vscode-test ./docker/run-tests.sh
 ```
 
-Add `-e MEEM_TEST_REAL=1` to also download the real compiler from GitHub and run and build a program with it.
+Variables, given with `-e`:
+
+- `MEEM_TEST_COMPILER=/path/in/container/meem`: a real compiler (mount it with `-v`). The tests of errors, hover, definition and rename need it, and are skipped without it.
+- `MEEM_TEST_EDITOR=/path/in/container/codium`: another build of the editor, such as VSCodium.
+- `MEEM_TEST_REAL=1`: also download the real compiler from GitHub, and run and build a program with it.
+- `MEEM_TEST_ONLY=rename`: only the test files whose name has this in it.
 
 ## License
 

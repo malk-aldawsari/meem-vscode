@@ -73,7 +73,7 @@ export function activate(context: vscode.ExtensionContext): MeemApi {
 
   context.subscriptions.push(
     log,
-    new Checker(compilers, log),
+    new Checker(compilers, language, log),
     language,
     ...registerFeatures(language, compilers),
     vscode.commands.registerCommand("meem.run", (uri?: vscode.Uri) => send(uri, "run")),

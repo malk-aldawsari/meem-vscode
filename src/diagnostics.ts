@@ -2,7 +2,8 @@ import * as vscode from "vscode";
 import * as fs from "fs";
 import * as path from "path";
 import { CompilerManager } from "./compiler";
-import { CheckDiagnostic, CheckResult, dropNoMainForLibrary, runCheck, utf16Offset } from "./check";
+import { LanguageService } from "./service";
+import { CheckDiagnostic, CheckResult, dropNoMainForLibrary, Limiter, runCheck, utf16Offset } from "./check";
 
 function realPath(file: string): string {
   try {
@@ -24,8 +25,10 @@ export class Checker implements vscode.Disposable {
   private readonly checked = new Map<string, Checked>();
   private readonly running = new Map<string, AbortController>();
   private readonly disposables: vscode.Disposable[] = [];
+  // Many files may be open at once, and each check is a process of its own.
+  private readonly limiter = new Limiter(2);
 
-  constructor(private readonly compilers: CompilerManager, private readonly log: vscode.OutputChannel) {
+  constructor(private readonly compilers: CompilerManager, private readonly language: LanguageService, private readonly log: vscode.OutputChannel) {
     this.disposables.push(
       this.collection,
       vscode.workspace.onDidOpenTextDocument((d) => void this.check(d)),
@@ -91,8 +94,15 @@ export class Checker implements vscode.Disposable {
       if (!compiler || controller.signal.aborted) {
         return;
       }
-      const result = await runCheck(compiler.path, doc.fileName, { signal: controller.signal });
-      if (!controller.signal.aborted) {
+      // The standard library is not the user's to fix, and uses names only it may use.
+      await this.language.ready;
+      if (this.language.project.isStandard(doc.fileName)) {
+        return;
+      }
+      const result = await this.limiter.run(async () =>
+        controller.signal.aborted ? undefined : runCheck(compiler.path, doc.fileName, { signal: controller.signal })
+      );
+      if (result && !controller.signal.aborted) {
         this.publish(root, this.convert(doc, result));
       }
     } catch (err) {

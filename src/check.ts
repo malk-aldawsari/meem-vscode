@@ -96,6 +96,32 @@ export function utf16Offset(line: string, column: number): number {
   return offset;
 }
 
+/** Lets a few tasks run at a time; the others wait their turn. */
+export class Limiter {
+  private active = 0;
+  private readonly waiting: (() => void)[] = [];
+
+  constructor(private readonly max: number) {}
+
+  async run<T>(task: () => Promise<T>): Promise<T> {
+    if (this.active >= this.max) {
+      await new Promise<void>((resolve) => this.waiting.push(resolve)); // the finished task hands over its place
+    } else {
+      this.active++;
+    }
+    try {
+      return await task();
+    } finally {
+      const next = this.waiting.shift();
+      if (next) {
+        next();
+      } else {
+        this.active--;
+      }
+    }
+  }
+}
+
 const NO_MAIN = "E0583";
 
 /**

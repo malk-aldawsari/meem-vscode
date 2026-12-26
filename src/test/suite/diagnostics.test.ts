@@ -1,4 +1,5 @@
 import * as assert from "assert";
+import * as fs from "fs";
 import * as path from "path";
 import * as vscode from "vscode";
 import { COMPILER, activate, closeAll, open, project, replaceAll, until, useCompiler } from "../helpers";
@@ -68,6 +69,39 @@ const errorsOf = (uri: vscode.Uri) => vscode.languages.getDiagnostics(uri).filte
     assert.ok(!errorsOf(lib.uri).some((d) => d.code === "E0583"), "no E0583 in a library");
     const empty = (await open(path.join(dir, "empty.me"))).document;
     await until("E0583", () => errorsOf(empty.uri).some((d) => d.code === "E0583"));
+  });
+
+  it("checks many open files a few at a time", async () => {
+    const files: Record<string, string> = {};
+    for (let i = 0; i < 25; i++) {
+      files[`many${i}.me`] = `func main():\n    print(nope${i})\n`;
+    }
+    const dir = project(files);
+    let most = 0;
+    const running = () =>
+      fs.readdirSync("/proc").filter((p) => {
+        try {
+          return /^\d+$/.test(p) && fs.readFileSync(`/proc/${p}/cmdline`, "utf8").startsWith(`${COMPILER}\0--check`);
+        } catch {
+          return false;
+        }
+      }).length;
+    const docs = await Promise.all(Object.keys(files).map((f) => vscode.workspace.openTextDocument(path.join(dir, f))));
+    await until("every file to be checked", () => {
+      most = Math.max(most, running());
+      return docs.every((d) => errorsOf(d.uri).length > 0);
+    }, 50000);
+    // The released compiler is a bundle: each check is a launcher and the compiler itself.
+    assert.ok(most > 0 && most <= 4, `${most} compiler processes at once`);
+  });
+
+  it("does not check the standard library when it is opened", async () => {
+    const compiler = fs.realpathSync(COMPILER!);
+    const file = path.join(path.dirname(compiler), "_internal", "my_compiler", "stdlib", "fs.me");
+    const { document } = await open(file);
+    const other = (await open(path.join(project({ "z.me": "func main():\n    print(nope)\n" }), "z.me"))).document;
+    await until("a later file to be checked", () => errorsOf(other.uri).length > 0);
+    assert.deepStrictEqual(errorsOf(document.uri), []);
   });
 
   it("meem.checkOnSave = false turns it off and clears what is shown", async () => {
