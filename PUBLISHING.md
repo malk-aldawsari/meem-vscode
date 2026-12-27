@@ -19,7 +19,7 @@
    ```
    **لا تنسَ `meem.vsix` و`meem.vsix.sha256`**: بدونهما ينكسر رابط الموقع، ولا يصل التحديث الذاتي إلى أحد.
    ولا تجعله prerelease ولا draft، فالرابط الثابت والتحديث الذاتي يقرآن «latest» وحده.
-6. تحقق من الرابط الثابت:
+6. تحقق من الرابط الثابت (بعد دقيقتين من النشر: GitHub يخزّن «latest» مؤقتاً نحو دقيقة، فقد يعطي قبلها 404 أو الإصدار السابق):
    ```sh
    curl -fLO https://github.com/Malk-Aldawsari/meem-vscode/releases/latest/download/meem.vsix
    curl -fLO https://github.com/Malk-Aldawsari/meem-vscode/releases/latest/download/meem.vsix.sha256
