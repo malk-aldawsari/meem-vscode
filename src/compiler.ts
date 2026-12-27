@@ -1,14 +1,11 @@
 import * as vscode from "vscode";
 import * as fs from "fs";
 import * as path from "path";
-import * as crypto from "crypto";
 import { execFile } from "child_process";
-import { Readable } from "stream";
-import { pipeline } from "stream/promises";
-import { isSupportedPlatform, parseChecksum, parseVersion, pickAssets, Version } from "./commandLine";
+import { isSupportedPlatform, parseVersion, pickAssets, Version } from "./commandLine";
+import { downloadVerified, get, Release } from "./download";
 
 export const RELEASES_API = "https://api.github.com/repos/Malk-Aldawsari/meem-compiler/releases/latest";
-const USER_AGENT = "meem-vscode";
 
 export const UNSUPPORTED_MESSAGE =
   "Meem currently runs on Linux x86_64 only, so the compiler cannot be installed on this machine. " +
@@ -227,33 +224,12 @@ export class CompilerManager {
     }
   }
 
-  private async fetch(url: string, token: vscode.CancellationToken): Promise<Response> {
-    const controller = new AbortController();
-    const sub = token.onCancellationRequested(() => controller.abort());
-    try {
-      const res = await fetch(url, {
-        headers: { "User-Agent": USER_AGENT, Accept: "application/vnd.github+json, application/octet-stream" },
-        redirect: "follow",
-        signal: controller.signal,
-      });
-      if (!res.ok) {
-        throw new Error(`${url} answered HTTP ${res.status}`);
-      }
-      return res;
-    } finally {
-      sub.dispose();
-    }
-  }
-
   private async download(
     progress: vscode.Progress<{ message?: string; increment?: number }>,
     token: vscode.CancellationToken
   ): Promise<Compiler | undefined> {
     progress.report({ message: "Looking up the latest compiler release…" });
-    const release = (await (await this.fetch(releasesApi(), token)).json()) as {
-      tag_name: string;
-      assets: { name: string; browser_download_url: string; size: number }[];
-    };
+    const release = (await (await get(releasesApi(), token)).json()) as Release;
     const { archive, checksum } = pickAssets(release.assets || []);
     if (!archive || !checksum) {
       throw new Error(`release ${release.tag_name} has no linux-x86_64 archive with a .sha256 file`);
@@ -268,41 +244,19 @@ export class CompilerManager {
       return { path: current.executable, source: "installed", version };
     }
 
-    const expected = parseChecksum(await (await this.fetch(checksum.browser_download_url, token)).text());
-    if (!expected) {
-      throw new Error(`${checksum.name} holds no sha256 digest`);
-    }
-
     fs.mkdirSync(this.root, { recursive: true });
     const work = fs.mkdtempSync(path.join(this.root, ".download-"));
     try {
       const archivePath = path.join(work, archive.name);
       progress.report({ message: `Downloading Meem ${version.raw}…` });
-      const res = await this.fetch(archive.browser_download_url, token);
-      const total = Number(res.headers.get("content-length")) || archive.size || 0;
-      const hash = crypto.createHash("sha256");
-      let seen = 0;
       let reported = 0;
-      const body = Readable.fromWeb(res.body as never);
-      body.on("data", (chunk: Buffer) => {
-        hash.update(chunk);
-        seen += chunk.length;
-        if (total) {
-          const pct = Math.floor((seen / total) * 90);
-          if (pct > reported) {
-            progress.report({ increment: pct - reported, message: `Downloading Meem ${version.raw}… ${Math.round(seen / 1048576)} MB` });
-            reported = pct;
-          }
+      const actual = await downloadVerified(archive, checksum, archivePath, token, (bytes, total) => {
+        const pct = total ? Math.floor((bytes / total) * 90) : 0;
+        if (pct > reported) {
+          progress.report({ increment: pct - reported, message: `Downloading Meem ${version.raw}… ${Math.round(bytes / 1048576)} MB` });
+          reported = pct;
         }
       });
-      await pipeline(body, fs.createWriteStream(archivePath));
-      if (token.isCancellationRequested) {
-        throw new vscode.CancellationError();
-      }
-      const actual = hash.digest("hex");
-      if (actual !== expected) {
-        throw new Error(`the checksum of ${archive.name} does not match (expected ${expected}, got ${actual}); nothing was installed`);
-      }
       this.log.appendLine(`downloaded ${archive.name}, sha256 ${actual} verified`);
 
       progress.report({ message: "Unpacking…" });

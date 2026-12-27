@@ -4,6 +4,15 @@ Official support for the [Meem](https://meemlang.org) programming language: the 
 
 ![An error underlined in the editor, with its message and number](images/screenshot-errors.png)
 
+## Install
+
+1. Download [**meem.vsix**](https://github.com/Malk-Aldawsari/meem-vscode/releases/latest/download/meem.vsix), always the latest release ([its SHA-256](https://github.com/Malk-Aldawsari/meem-vscode/releases/latest/download/meem.vsix.sha256)).
+2. In the Extensions view, open the **…** menu and choose **Install from VSIX…**, or run `code --install-extension meem.vsix` (`codium` for VSCodium).
+
+![Install from VSIX in the menu of the Extensions view](images/screenshot-install-vsix.png)
+
+A copy installed this way looks for a newer release on GitHub once a day at most, and offers it with an **Update** button. Nothing is downloaded or installed until you press it; the file's SHA-256 is verified first. Turn this off with `meem.checkForUpdates`. A copy installed from a store leaves updates to the store.
+
 ## Features
 
 - **Errors as you save**: a file is checked by the compiler when it is opened or saved, and each error is underlined at its place with its message, its hint and its number (`E0138`). An error in an imported file is shown in that file.
@@ -21,6 +30,9 @@ Official support for the [Meem](https://meemlang.org) programming language: the 
 - **Snippets**: `main`, `func`, `loop` (over items, `loop range`, `loop while`), `iferr`, `valerr`, `struct` and `match`.
 - **Syntax highlighting**, comment toggling, bracket matching, and indentation after a line that ends with `:`. The keyword lists are generated from the compiler itself (`meem --list-keywords --json`).
 - **Run** (▶ in the editor title bar, or `Ctrl+F5`): saves the file and runs it in the integrated terminal, from the file's own directory. The extension checks the installed compiler's version and uses the right command: `meem file.me` before 0.20, `meem run file.me` from 0.20 on.
+
+  ![The ▶ button, and the program's output in the terminal](images/screenshot-run.png)
+
 - **Build** (the ▶ menu, or **Meem: Build Executable**): `meem build file.me`, a standalone executable beside the source.
 - **Compiler installation**: on first use, when no compiler is found, the extension downloads the latest official release from [GitHub](https://github.com/Malk-Aldawsari/meem-compiler/releases), verifies its SHA-256 checksum, and unpacks it into the extension's private storage. Nothing is installed system-wide. **Meem: Install/Update Compiler** fetches a newer release at any time.
 
@@ -36,6 +48,7 @@ The Meem compiler runs on **Linux x86_64** only for now. On other systems the ex
 |---|---|---|
 | `meem.path` | empty | Path to a `meem` compiler you installed yourself. It takes precedence over everything else. |
 | `meem.checkOnSave` | `true` | Check a file with the compiler when it is opened or saved. |
+| `meem.checkForUpdates` | `true` | Look for a newer release of the extension once a day, when it was installed from a `.vsix` file. |
 | `meem.autoInstall` | `true` | On first use, download the latest release when no compiler is found. |
 
 The compiler is looked up in this order: `meem.path`, then the one the extension installed, then `meem` on your `PATH`.
@@ -64,7 +77,7 @@ npm run compile
 npm run test:grammar            # grammar and unit tests, no VS Code needed
 npm test                        # the full suite inside VS Code (needs a display, or Xvfb)
 npm run generate-grammar        # regenerate the grammar and data/language.json from `meem` on PATH (or MEEM=/path/to/meem)
-npm run package                 # meem-0.4.0.vsix
+npm run package                 # meem-<version>.vsix and the same file as meem.vsix, each with its .sha256
 ```
 
 The full suite runs headless in a container (see `docker/`):
@@ -79,6 +92,9 @@ Variables, given with `-e`:
 - `MEEM_TEST_COMPILER=/path/in/container/meem`: a real compiler (mount it with `-v`). The tests of errors, hover, definition and rename need it, and are skipped without it.
 - `MEEM_TEST_EDITOR=/path/in/container/codium`: another build of the editor, such as VSCodium.
 - `MEEM_TEST_REAL=1`: also download the real compiler from GitHub, and run and build a program with it.
+- `MEEM_TEST_PART=suite` or `installed`: only the main suite, or only the tests of the packed and installed extension and its update.
+- `MEEM_TEST_GITHUB=1` (with `MEEM_TEST_PART=installed`): update an old copy from the latest release on GitHub.
+- `MEEM_SCREENSHOT_DIR=/work/test-output`: also take the pictures in `images/`.
 - `MEEM_TEST_ONLY=rename`: only the test files whose name has this in it.
 
 ## License

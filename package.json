@@ -2,7 +2,7 @@
   "name": "meem",
   "displayName": "Meem",
   "description": "Official Meem language support: errors as you save, completion, signatures, go to definition, rename, one-click run, and the compiler installed for you.",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "publisher": "meemlang",
   "license": "Apache-2.0",
   "icon": "images/icon.png",
@@ -139,6 +139,12 @@
           "scope": "resource",
           "markdownDescription": "Check a Meem file with the compiler when it is opened or saved, and show the errors in the editor."
         },
+        "meem.checkForUpdates": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Once a day, look for a newer release of this extension on GitHub and offer to install it. Only for a copy installed from a `.vsix` file: a store has its own updates."
+        },
         "meem.autoInstall": {
           "type": "boolean",
           "default": true,
@@ -152,10 +158,10 @@
     "watch": "tsc -watch -p ./",
     "generate-grammar": "node scripts/generate-grammar.mjs",
     "pretest": "npm run compile",
-    "test": "node ./out/test/runTest.js",
+    "test": "node ./out/test/runTest.js && node ./out/test/runInstalled.js",
     "test:grammar": "npm run compile && node ./out/test/grammar.standalone.js",
     "vscode:prepublish": "npm run compile",
-    "package": "vsce package --out meem-0.4.0.vsix"
+    "package": "node scripts/package.mjs"
   },
   "devDependencies": {
     "@types/mocha": "^10.0.10",

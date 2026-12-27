@@ -105,9 +105,11 @@ export class Limiter {
 
   constructor(private readonly max: number) {}
 
-  async run<T>(task: () => Promise<T>): Promise<T> {
+  /** `first`: before those that already wait. */
+  async run<T>(task: () => Promise<T>, first = false): Promise<T> {
     if (this.active >= this.max) {
-      await new Promise<void>((resolve) => this.waiting.push(resolve)); // the finished task hands over its place
+      // The finished task hands over its place.
+      await new Promise<void>((resolve) => (first ? this.waiting.unshift(resolve) : this.waiting.push(resolve)));
     } else {
       this.active++;
     }

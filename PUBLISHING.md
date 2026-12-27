@@ -1,8 +1,36 @@
 # نشر الإضافة
 
-الإضافة مبنية ومختبرة، وملف `meem-0.4.0.vsix` مرفق بإصدار GitHub `v0.4.0`. بقي نشرها في المتجرين، وهذا يحتاج حسابيك
-ورموزهما، فلا يُنفَّذ آلياً من هنا. اسم الناشر في `package.json` هو `meemlang`؛ إن اخترت اسماً آخر فغيّر حقل `publisher`
-وأعد البناء (`npm run package`) قبل النشر، لأن معرّف الإضافة يصير `<الناشر>.meem`.
+التوزيع الآن من موقعنا عبر إصدارات GitHub، لا من المتجر. الرابط الذي يوضع في الموقع ثابت لا يتغير بين الإصدارات:
+
+- https://github.com/Malk-Aldawsari/meem-vscode/releases/latest/download/meem.vsix
+- https://github.com/Malk-Aldawsari/meem-vscode/releases/latest/download/meem.vsix.sha256
+
+## خطوات كل إصدار
+
+1. حدّث `version` في `package.json` (`npm version X.Y.Z --no-git-tag-version`) و`CHANGELOG.md`.
+2. إن تغيّرت اللغة: `MEEM=/path/to/meem npm run generate-grammar` ثم راجع الفرق.
+3. شغّل الاختبارات في الحاوية (README ← Development)، ثم أودِع.
+4. `npm run package` يبني أربعة ملفات: `meem-X.Y.Z.vsix` و`meem.vsix` (نسخة مطابقة باسم ثابت)، ولكل منهما `.sha256`.
+5. ادفع الوسم وأنشئ الإصدار **بالملفات الأربعة كلها**:
+   ```sh
+   git tag -a vX.Y.Z -m "Meem for VS Code X.Y.Z" && git push origin master vX.Y.Z
+   gh release create vX.Y.Z --verify-tag --title "Meem for VS Code X.Y.Z" --notes-file notes.md \
+     meem-X.Y.Z.vsix meem-X.Y.Z.vsix.sha256 meem.vsix meem.vsix.sha256
+   ```
+   **لا تنسَ `meem.vsix` و`meem.vsix.sha256`**: بدونهما ينكسر رابط الموقع، ولا يصل التحديث الذاتي إلى أحد.
+   ولا تجعله prerelease ولا draft، فالرابط الثابت والتحديث الذاتي يقرآن «latest» وحده.
+6. تحقق من الرابط الثابت:
+   ```sh
+   curl -fLO https://github.com/Malk-Aldawsari/meem-vscode/releases/latest/download/meem.vsix
+   curl -fLO https://github.com/Malk-Aldawsari/meem-vscode/releases/latest/download/meem.vsix.sha256
+   sha256sum -c meem.vsix.sha256
+   ```
+   ثم اختبار تحديث نسخة قديمة من GitHub نفسه: `MEEM_TEST_PART=installed MEEM_TEST_GITHUB=1` في الحاوية.
+
+## المتجران (لاحقاً، إن أردت)
+
+النشر فيهما يحتاج حسابيك ورموزهما، فلا يُنفَّذ آلياً من هنا. اسم الناشر في `package.json` هو `meemlang`؛ إن اخترت اسماً آخر
+فغيّر حقل `publisher` وأعد البناء قبل النشر، لأن معرّف الإضافة يصير `<الناشر>.meem`. من يثبّتها من متجر لا يعمل عنده التحديث الذاتي.
 
 ## 1) VS Code Marketplace
 
@@ -16,13 +44,13 @@
    ```sh
    cd meem-vscode
    npx vsce login meemlang            # يسأل عن الرمز
-   npx vsce publish --packagePath meem-0.4.0.vsix
+   npx vsce publish --packagePath meem-X.Y.Z.vsix
    ```
-   أو بلا تسجيل دخول محفوظ: `VSCE_PAT=<الرمز> npx vsce publish --packagePath meem-0.4.0.vsix`
+   أو بلا تسجيل دخول محفوظ: `VSCE_PAT=<الرمز> npx vsce publish --packagePath meem-X.Y.Z.vsix`
 4. **تحقق**: تظهر بعد دقائق على https://marketplace.visualstudio.com/items?itemName=meemlang.meem
    (يمر الملف أولاً بفحص آلي للبرمجيات الخبيثة؛ قد يأخذ حتى ساعة).
 
-بديل يدوي: في صفحة الناشر «New extension ← Visual Studio Code» وارفع `meem-0.4.0.vsix`.
+بديل يدوي: في صفحة الناشر «New extension ← Visual Studio Code» وارفع `meem-X.Y.Z.vsix`.
 
 ## 2) Open VSX (لـVSCodium وGitpod وغيرهما)
 
@@ -32,23 +60,21 @@
 4. **أنشئ مساحة الاسم** (مرة واحدة)، ثم انشر:
    ```sh
    npx ovsx create-namespace meemlang -p <الرمز>
-   npx ovsx publish meem-0.4.0.vsix -p <الرمز>
+   npx ovsx publish meem-X.Y.Z.vsix -p <الرمز>
    ```
 5. **اطلب توثيق مساحة الاسم** (اختياري، ويزيل تحذير «unverified»): افتح طلباً في
    https://github.com/EclipseFdn/open-vsx.org/issues بعنوان «Claim namespace meemlang»، واذكر أن الناشر
    صاحب المستودع https://github.com/Malk-Aldawsari/meem-vscode.
 6. **تحقق**: https://open-vsx.org/extension/meemlang/meem
 
-## 3) الإصدارات القادمة
+## 3) الإصدارات القادمة في المتجرين
 
-1. حدّث `version` في `package.json` و`CHANGELOG.md`، وعدّل اسم الملف في سكربت `package` إن لزم.
-2. إن تغيرت الكلمات المحجوزة في المجمّع: `MEEM=/path/to/meem npm run generate-grammar` ثم راجع الفرق.
-3. الاختبارات في الحاوية (README ← Development) ثم `npm run package`.
-4. وسم `vX.Y.Z` وإصدار GitHub بالملف، ثم الأمران:
-   ```sh
-   npx vsce publish --packagePath meem-X.Y.Z.vsix
-   npx ovsx publish meem-X.Y.Z.vsix -p <رمز Open VSX>
-   ```
+بعد خطوات الإصدار أعلاه:
+
+```sh
+npx vsce publish --packagePath meem-X.Y.Z.vsix
+npx ovsx publish meem-X.Y.Z.vsix -p <رمز Open VSX>
+```
 
 ## ملاحظات
 

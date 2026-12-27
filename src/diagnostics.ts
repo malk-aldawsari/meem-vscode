@@ -45,8 +45,9 @@ export class Checker implements vscode.Disposable {
   }
 
   private checkOpen(): void {
+    const active = vscode.window.activeTextEditor?.document;
     for (const d of vscode.workspace.textDocuments) {
-      void this.check(d);
+      void this.check(d, d === active);
     }
   }
 
@@ -59,7 +60,7 @@ export class Checker implements vscode.Disposable {
     const users = vscode.workspace.textDocuments.filter(
       (d) => d !== doc && this.checked.get(d.uri.toString())?.files.has(saved)
     );
-    await Promise.all([doc, ...users].map((d) => this.check(d)));
+    await Promise.all([doc, ...users].map((d) => this.check(d, d === doc)));
   }
 
   private forget(root: string): void {
@@ -68,7 +69,8 @@ export class Checker implements vscode.Disposable {
     this.publish(root, undefined);
   }
 
-  async check(doc: vscode.TextDocument): Promise<void> {
+  /** `first`: the user is waiting for this one, and not for the others. */
+  async check(doc: vscode.TextDocument, first = true): Promise<void> {
     if (doc.languageId !== "meem" || doc.uri.scheme !== "file" || doc.isClosed) {
       return;
     }
@@ -92,9 +94,10 @@ export class Checker implements vscode.Disposable {
       }
       const result = await this.limiter.run(async () =>
         controller.signal.aborted ? undefined : runCheck(compiler.path, doc.fileName, {
-              library: this.language.has("check-library") && isLibrary(doc.getText()),
-              signal: controller.signal,
-            })
+            library: this.language.has("check-library") && isLibrary(doc.getText()),
+            signal: controller.signal,
+          }),
+        first
       );
       if (result && !controller.signal.aborted) {
         this.publish(root, this.convert(doc, result));

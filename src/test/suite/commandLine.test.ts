@@ -2,6 +2,7 @@ import * as assert from "assert";
 import {
   buildArgs,
   commandLine,
+  installedFromFile,
   isSupportedPlatform,
   parseChecksum,
   parseVersion,
@@ -9,6 +10,30 @@ import {
   runArgs,
   shellQuote,
 } from "../../commandLine";
+
+describe("where the extension was installed from", () => {
+  const list = (metadata: object, identifier: object = {}) =>
+    JSON.stringify([
+      { identifier: { id: "other.meem" }, relativeLocation: "other.meem-1.0.0", metadata: { source: "gallery" } },
+      { identifier: { id: "meemlang.meem", ...identifier }, relativeLocation: "meemlang.meem-0.4.1", metadata },
+    ]);
+  const ask = (text: string, folder = "meemlang.meem-0.4.1") => installedFromFile(text, "meemlang.meem", folder);
+
+  it("a .vsix file, in current editors and in 1.85", () => {
+    assert.strictEqual(ask(list({ installedTimestamp: 1, pinned: true, source: "vsix" })), true);
+    assert.strictEqual(ask(list({ installedTimestamp: 1 })), true);
+  });
+  it("a store, in current editors and in 1.85", () => {
+    assert.strictEqual(ask(list({ source: "gallery", id: "x", publisherId: "y" })), false);
+    assert.strictEqual(ask(list({ id: "x", publisherId: "y" }, { uuid: "x" })), false);
+  });
+  it("not known: not listed, another folder, no metadata, or a broken list", () => {
+    assert.strictEqual(ask("[]"), undefined);
+    assert.strictEqual(ask(list({ source: "vsix" }), "meemlang.meem-0.4.0"), undefined);
+    assert.strictEqual(ask(JSON.stringify([{ identifier: { id: "meemlang.meem" }, relativeLocation: "meemlang.meem-0.4.1" }])), undefined);
+    assert.strictEqual(ask("{"), undefined);
+  });
+});
 
 describe("command line", () => {
   it("0.19.x runs `meem file.me`", () => {

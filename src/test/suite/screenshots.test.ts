@@ -1,5 +1,6 @@
 // Pictures for the README. Runs only with MEEM_SCREENSHOT_DIR and a compiler.
 import * as fs from "fs";
+import * as os from "os";
 import * as path from "path";
 import * as vscode from "vscode";
 import { execFileSync } from "child_process";
@@ -40,14 +41,55 @@ func main():
         print("no notes: ", err)
 `;
 
+const HELLO = `import fs
+
+struct Greeting:
+    text str
+    times i64
+
+func main():
+    greetings = [Greeting("Hello", 1), Greeting("Welcome", 2)]
+    loop g in greetings:
+        loop i in range(0, g.times):
+            print(g.text, ", Meem!")
+    free(greetings)
+    err = fs.write_file("done.txt", "ok")
+    if err != nil:
+        print("could not write: ", err)
+`;
+
 (shots && COMPILER ? describe : describe.skip)("screenshots", function () {
   this.timeout(90000);
   let editor: vscode.TextEditor;
+  let main: string;
+  // Readable at the size of a web page, and without what is not about Meem.
+  const look: Record<string, unknown> = {
+    "workbench.colorTheme": "Default Dark Modern",
+    "window.zoomLevel": 1,
+    "window.title": "${activeEditorShort} — Visual Studio Code",
+    "window.commandCenter": false,
+    "workbench.layoutControl.enabled": false,
+    "chat.disableAIFeatures": true,
+    "editor.minimap.enabled": false,
+    "terminal.integrated.shellIntegration.decorationsEnabled": "never",
+    "extensions.ignoreRecommendations": true,
+    "terminal.integrated.env.linux": { PROMPT_COMMAND: "PS1='$ '" },
+  };
+  const dress = async (on: boolean) => {
+    for (const [key, value] of Object.entries(look)) {
+      const config = vscode.workspace.getConfiguration();
+      if (config.inspect(key)?.defaultValue !== undefined) {
+        await config.update(key, on ? value : undefined, vscode.ConfigurationTarget.Global);
+      }
+    }
+  };
+  const mouse = (...args: (string | number)[]) => execFileSync("xdotool", args.map(String));
 
   const take = async (name: string) => {
     await sleep(1200);
     fs.mkdirSync(shots!, { recursive: true });
-    execFileSync("import", ["-window", "root", path.join(shots!, name)]);
+    // Without the title bar, which says "Extension Development Host" here.
+    execFileSync("import", ["-window", "root", "-crop", "1440x859+0+41", "+repage", "-strip", path.join(shots!, name)]);
   };
   const cursor = (p: vscode.Position) => {
     editor.selection = new vscode.Selection(p, p);
@@ -57,15 +99,54 @@ func main():
     const api = await activate();
     await useCompiler(COMPILER);
     await api.language.ready;
+    await dress(true);
     const dir = project({ "main.me": MAIN, "shapes.me": SHAPES });
     for (const c of ["workbench.action.closeAllEditors", "workbench.action.closeAuxiliaryBar", "workbench.action.closePanel", "workbench.action.closeSidebar", "notifications.clearAll"]) {
       await Promise.resolve(vscode.commands.executeCommand(c)).catch(() => undefined);
     }
+    main = dir;
     editor = await open(path.join(dir, "main.me"));
   });
   after(async () => {
     await closeAll();
+    await dress(false);
     await useCompiler(undefined);
+  });
+
+  it("Install from VSIX in the Extensions view", async () => {
+    await vscode.commands.executeCommand("workbench.extensions.search", "@installed ");
+    await sleep(2500);
+    mouse("mousemove", 404, 62, "click", 1); // the "…" of the view
+    await sleep(700);
+    mouse("mousemove", 494, 316); // "Install from VSIX…"
+    await take("install-vsix.png");
+    mouse("key", "Escape");
+    await vscode.commands.executeCommand("workbench.action.closeSidebar");
+  });
+
+  it("▶ and the program's output", async () => {
+    const dir = path.join(os.tmpdir(), "hello");
+    fs.mkdirSync(dir);
+    fs.symlinkSync(COMPILER!, path.join(dir, "meem"));
+    await useCompiler(path.join(dir, "meem"));
+    fs.writeFileSync(path.join(dir, "hello.me"), HELLO);
+    editor = await open(path.join(dir, "hello.me"));
+    // The first run opens the terminal, which shows a command typed before its shell is ready twice.
+    for (const _ of [1, 2]) {
+      await vscode.commands.executeCommand("workbench.action.terminal.clear");
+      await vscode.commands.executeCommand("meem.run");
+      await until("the program to end", () => fs.existsSync(path.join(dir, "done.txt")), 60000);
+      await sleep(1000);
+      fs.rmSync(path.join(dir, "done.txt"));
+    }
+    cursor(new vscode.Position(0, 0));
+    await sleep(800);
+    await take("run.png");
+    await vscode.commands.executeCommand("workbench.action.closePanel");
+    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+    editor = await open(path.join(main, "main.me"));
+    await useCompiler(COMPILER);
+    fs.rmSync(dir, { recursive: true });
   });
 
   it("completion", async () => {

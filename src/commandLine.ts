@@ -73,3 +73,35 @@ export function parseChecksum(text: string): string | undefined {
 export function isSupportedPlatform(platform: string = process.platform, arch: string = process.arch): boolean {
   return platform === "linux" && arch === "x64";
 }
+
+/**
+ * Whether the editor's `extensions.json` says that an extension was installed
+ * from a .vsix file; undefined when it is not listed there. Editors write the
+ * source; older ones (1.85) do not, but give what comes from a store its ids.
+ */
+export function installedFromFile(extensionsJson: string, id: string, folder: string): boolean | undefined {
+  interface Entry {
+    identifier?: { id?: string; uuid?: string };
+    relativeLocation?: string;
+    location?: { path?: string };
+    metadata?: { source?: string; id?: string; publisherId?: string };
+  }
+  let entries: Entry[];
+  try {
+    entries = JSON.parse(extensionsJson) as Entry[];
+  } catch {
+    return undefined;
+  }
+  const entry =
+    Array.isArray(entries) &&
+    entries.find(
+      (e) =>
+        e.identifier?.id?.toLowerCase() === id.toLowerCase() &&
+        (e.relativeLocation ?? e.location?.path?.split("/").pop()) === folder
+    );
+  if (!entry || !entry.metadata) {
+    return undefined;
+  }
+  const { source, id: storeId, publisherId } = entry.metadata;
+  return source ? source === "vsix" : !storeId && !publisherId && !entry.identifier?.uuid;
+}

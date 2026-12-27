@@ -95,6 +95,25 @@ const errorsOf = (uri: vscode.Uri) => vscode.languages.getDiagnostics(uri).filte
     assert.ok(most > 0 && most <= 4, `${most} compiler processes at once`);
   });
 
+  it("a file that was just opened does not wait for the others", async () => {
+    const files: Record<string, string> = { "now.me": "func main():\n    print(nope)\n" };
+    for (let i = 0; i < 25; i++) {
+      files[`other${i}.me`] = `func main():\n    print(nope${i})\n`;
+    }
+    const dir = project(files);
+    const config = vscode.workspace.getConfiguration("meem");
+    await config.update("checkOnSave", false, vscode.ConfigurationTarget.Global);
+    const others = await Promise.all(
+      Object.keys(files).filter((f) => f !== "now.me").map((f) => vscode.workspace.openTextDocument(path.join(dir, f)))
+    );
+    await config.update("checkOnSave", undefined, vscode.ConfigurationTarget.Global); // all of them are checked again
+    const { document } = await open(path.join(dir, "now.me"));
+    await until("its error", () => errorsOf(document.uri).length > 0, 50000);
+    const done = others.filter((d) => errorsOf(d.uri).length > 0).length;
+    assert.ok(done < 20, `${done} of the 25 others came first`);
+    await until("the others", () => others.every((d) => errorsOf(d.uri).length > 0), 50000);
+  });
+
   it("does not check the standard library when it is opened", async () => {
     const compiler = fs.realpathSync(COMPILER!);
     const file = path.join(path.dirname(compiler), "_internal", "my_compiler", "stdlib", "fs.me");

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1
+
+- **Updates**: a copy installed from a `.vsix` file looks for a newer release on GitHub once a day at most and offers it with an **Update** button. The file's SHA-256 is verified before it is installed, and nothing is installed without the button. Off with `meem.checkForUpdates`; never for a copy installed from a store.
+- Every release now has the extension under a fixed name, so [releases/latest/download/meem.vsix](https://github.com/Malk-Aldawsari/meem-vscode/releases/latest/download/meem.vsix) is always the latest.
+- A file you open or save is checked before other open files that wait for a check.
+- New screenshots.
+
 ## 0.4.0
 
 - Updated to Meem 0.20.3 and its tools contract 4.
