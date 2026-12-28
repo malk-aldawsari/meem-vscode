@@ -2,7 +2,7 @@
   "name": "meem",
   "displayName": "Meem",
   "description": "Official Meem language support: errors as you save, completion, signatures, go to definition, rename, one-click run, and the compiler installed for you.",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "publisher": "meemlang",
   "license": "Apache-2.0",
   "icon": "images/icon.png",
@@ -144,6 +144,12 @@
           "default": true,
           "scope": "application",
           "markdownDescription": "Once a day, look for a newer release of this extension on GitHub and offer to install it. Only for a copy installed from a `.vsix` file: a store has its own updates."
+        },
+        "meem.autoUpdateCompiler": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Once a day, look for a newer release of the compiler on GitHub and install it, when the compiler in use is the one the extension installed. A compiler from `#meem.path#` or from your `PATH` is never changed: you are told once when it is older than the latest release."
         },
         "meem.autoInstall": {
           "type": "boolean",

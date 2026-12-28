@@ -1,0 +1,284 @@
+// The compiler's own updates, from a local release server. The real ones, from
+// GitHub, are in ../installed/compiler.test.ts.
+import * as assert from "assert";
+import * as fs from "fs";
+import * as os from "os";
+import * as path from "path";
+import * as vscode from "vscode";
+import { ChildProcess, spawn } from "child_process";
+import type { MeemApi } from "../../extension";
+import { FakeReleases } from "../fakeReleases";
+import { BusyError, exclusively, freshFolder, inUse, sweep } from "../../compilerFiles";
+import { activate, closeAll, open, project, until, useCompiler } from "../helpers";
+
+const HOUR = 60 * 60 * 1000;
+
+describe("the compiler's updates", function () {
+  this.timeout(60000);
+  let api: MeemApi;
+  let tmp: string;
+  let fake: FakeReleases;
+  let root: string;
+  let day = Date.now();
+  let running: ChildProcess | undefined;
+  /** Every message shown, and what is pressed on the next one. */
+  let messages: string[] = [];
+  let answer: string | undefined;
+  const { showInformationMessage, showWarningMessage, showErrorMessage } = vscode.window;
+  const config = () => vscode.workspace.getConfiguration("meem");
+  const nextDay = () => api.compilerUpdater.check((day += 25 * HOUR));
+  const version = () => api.compilers.installed()?.version;
+
+  before(async () => {
+    api = await activate();
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "meem-update-test-"));
+    fake = new FakeReleases(tmp, path.join(tmp, "calls.log"));
+    await fake.start();
+    process.env.MEEM_VSCODE_RELEASES_API = `${fake.url}/releases/latest`;
+    root = api.compilers.root;
+    fs.rmSync(root, { recursive: true, force: true });
+    for (const kind of ["showInformationMessage", "showWarningMessage", "showErrorMessage"] as const) {
+      (vscode.window as any)[kind] = async (text: string, ...items: string[]) => {
+        messages.push([text, ...items.filter((i) => typeof i === "string")].join(" | "));
+        const pressed = answer;
+        answer = undefined;
+        return pressed;
+      };
+    }
+  });
+  beforeEach(async () => {
+    // Every test starts with 0.19.2 installed, and a day since the last check.
+    fs.rmSync(root, { recursive: true, force: true });
+    fake.cut = false;
+    fake.build("0.19.2");
+    assert.ok(await api.compilers.install());
+    fake.build("0.21.0");
+    fake.requests = [];
+    messages = [];
+  });
+  afterEach(async () => {
+    running?.kill();
+    running = undefined;
+    await config().update("autoUpdateCompiler", undefined, vscode.ConfigurationTarget.Global);
+    await useCompiler(undefined);
+  });
+  after(async () => {
+    Object.assign(vscode.window, { showInformationMessage, showWarningMessage, showErrorMessage });
+    fake.stop();
+    delete process.env.MEEM_VSCODE_RELEASES_API;
+    fs.rmSync(root, { recursive: true, force: true });
+    await closeAll();
+  });
+
+  it("installs a newer release without a question, and says so once with What's new", async () => {
+    await nextDay();
+    assert.strictEqual(version(), "0.21.0");
+    assert.strictEqual((await api.compilers.resolve(true))?.version?.raw, "0.21.0");
+    assert.deepStrictEqual(messages, ["Meem updated to 0.21.0 | What's new"]);
+    await nextDay();
+    assert.strictEqual(messages.length, 1);
+  });
+
+  it("What's new opens the page of the release", async () => {
+    const opened: string[] = [];
+    const { openExternal } = vscode.env;
+    Object.defineProperty(vscode.env, "openExternal", { configurable: true, writable: true, value: async (u: vscode.Uri) => opened.push(u.toString()) });
+    try {
+      answer = "What's new";
+      await nextDay();
+      await until("the page", () => opened.length > 0);
+      assert.deepStrictEqual(opened, ["https://github.com/Malk-Aldawsari/meem-compiler/releases/tag/v0.21.0"]);
+    } finally {
+      Object.defineProperty(vscode.env, "openExternal", { configurable: true, writable: true, value: openExternal });
+    }
+  });
+
+  it("asks GitHub once a day at most", async () => {
+    fake.build("0.19.2");
+    await nextDay();
+    assert.deepStrictEqual(fake.requests, ["/releases/latest"]);
+    await api.compilerUpdater.check(day + 23 * HOUR);
+    assert.deepStrictEqual(fake.requests, ["/releases/latest"]);
+    await nextDay();
+    assert.strictEqual(fake.requests.length, 2);
+    assert.deepStrictEqual(messages, []);
+  });
+
+  it("never goes back to an older release", async () => {
+    fake.build("0.19.1");
+    await nextDay();
+    assert.strictEqual(version(), "0.19.2");
+    assert.deepStrictEqual(messages, []);
+  });
+
+  it("does nothing when meem.autoUpdateCompiler is off", async () => {
+    await config().update("autoUpdateCompiler", false, vscode.ConfigurationTarget.Global);
+    await nextDay();
+    assert.deepStrictEqual(fake.requests, []);
+    assert.strictEqual(version(), "0.19.2");
+  });
+
+  const failures: [string, () => void | (() => void)][] = [
+    ["the sha256 does not match", () => void (fake.digest = "0".repeat(64))],
+    ["the connection breaks in the middle", () => void (fake.cut = true)],
+    ["the new compiler fails its self-check", () => fake.build("0.21.0", 1)],
+    [
+      "there is no network",
+      () => {
+        process.env.MEEM_VSCODE_RELEASES_API = "http://127.0.0.1:9/releases/latest";
+        return () => void (process.env.MEEM_VSCODE_RELEASES_API = `${fake.url}/releases/latest`);
+      },
+    ],
+  ];
+  for (const [what, arrange] of failures) {
+    it(`stays on the old one, with no message, when ${what}`, async () => {
+      const before = api.compilers.installed()!;
+      const undo = arrange();
+      try {
+        await nextDay();
+      } finally {
+        undo?.();
+      }
+      assert.deepStrictEqual(api.compilers.installed(), before);
+      assert.ok(fs.existsSync(before.executable));
+      assert.deepStrictEqual(messages, []);
+      assert.deepStrictEqual(fs.readdirSync(root).sort(), ["0.19.2", "installed.json", "update-check.json"], "nothing is left behind");
+    });
+  }
+
+  it("keeps the old version while a program runs from it, and removes it after", async () => {
+    const old = api.compilers.installed()!;
+    const program = path.join(old.dir, "program");
+    fs.copyFileSync("/bin/sleep", program);
+    fs.chmodSync(program, 0o755);
+    running = spawn(program, ["300"]);
+    await until("it to start", () => inUse(old.dir));
+    await nextDay(); // days later, by its clock
+    assert.strictEqual(version(), "0.21.0");
+    await api.compilers.sweep(day);
+    assert.strictEqual(running.exitCode, null);
+    assert.ok(fs.existsSync(program), "still there while it runs");
+    const ended = new Promise((r) => running!.once("exit", r));
+    running.kill();
+    await ended;
+    await api.compilers.sweep(day);
+    assert.ok(!fs.existsSync(old.dir), "removed when nothing runs it");
+    assert.ok(fs.existsSync(api.compilers.installed()!.executable));
+  });
+
+  it("does not touch a compiler from meem.path, and says once that it is old", async () => {
+    const own = path.join(tmp, "own-meem");
+    const script = `#!/bin/sh\necho '{"version": "0.20.3"}'\n`;
+    fs.writeFileSync(own, script, { mode: 0o755 });
+    await useCompiler(own);
+    await nextDay();
+    await nextDay();
+    assert.strictEqual(messages.length, 1);
+    assert.match(messages[0], /Meem 0\.21\.0 is available.*0\.20\.3 from the "meem\.path" setting/);
+    assert.strictEqual(fs.readFileSync(own, "utf8"), script);
+    assert.strictEqual(version(), "0.19.2");
+    assert.ok(fake.requests.every((r) => r === "/releases/latest"), "nothing was downloaded");
+    fake.build("0.21.1");
+    await nextDay();
+    assert.strictEqual(messages.length, 2, "the next release is said once, too");
+    // The command does not replace it either.
+    await api.compilers.installCommand();
+    assert.match(messages[2], /comes from the "meem\.path" setting.*Open Settings/);
+    assert.strictEqual(version(), "0.19.2");
+  });
+
+  it("does not touch a compiler from PATH, and says once that it is old", async () => {
+    fs.rmSync(root, { recursive: true });
+    const bin = path.join(tmp, "bin");
+    fs.mkdirSync(bin);
+    fs.writeFileSync(path.join(bin, "meem"), `#!/bin/sh\necho '{"version": "0.20.3"}'\n`, { mode: 0o755 });
+    const { PATH } = process.env;
+    process.env.PATH = `${bin}:${PATH}`;
+    try {
+      await nextDay();
+      await nextDay();
+      assert.strictEqual(messages.length, 1);
+      assert.match(messages[0], /0\.20\.3 from your PATH/);
+      await api.compilers.installCommand();
+      assert.match(messages[1], /comes from your PATH.*Install$/);
+      assert.strictEqual(version(), undefined, "nothing is installed until Install is pressed");
+      answer = "Install";
+      await api.compilers.installCommand();
+      assert.strictEqual(version(), "0.21.0");
+    } finally {
+      process.env.PATH = PATH;
+    }
+  });
+
+  it("leaves the update to another window that is at it, and uses what that one installed", async () => {
+    let release!: () => void;
+    const other = exclusively(root, () => new Promise<void>((r) => (release = r)));
+    await nextDay();
+    assert.strictEqual(version(), "0.19.2");
+    assert.deepStrictEqual(messages, []);
+    release();
+    await other;
+    // What the other window does: a new folder, and then the file that names it.
+    let told = 0;
+    const sub = api.compilers.onDidInstall(() => told++);
+    const state = api.compilers.installed()!;
+    const dir = path.join(root, "0.20.9");
+    fs.cpSync(state.dir, dir, { recursive: true });
+    fs.writeFileSync(path.join(root, "installed.json"), JSON.stringify({ version: "0.20.9", dir, executable: path.join(dir, path.relative(state.dir, state.executable)) }));
+    assert.strictEqual((await api.compilers.resolve(true))?.version?.raw, "0.20.9");
+    await until("this window to ask the new compiler", () => told === 1);
+    sub.dispose();
+  });
+
+  it("shows the version in the status bar for .me files only, and a click runs the update command", async () => {
+    const dir = project({ "a.me": "func main():\n    print(1)\n", "b.txt": "x" });
+    await open(path.join(dir, "a.me"));
+    const { item } = api.status;
+    await until("the version", () => api.status.visible && item.text === "Meem 0.19.2");
+    let letItGo!: () => void;
+    fake.gate = new Promise((r) => (letItGo = r));
+    const update = nextDay();
+    await until("the update to show", () => item.text === "$(sync~spin) Meem 0.19.2");
+    letItGo();
+    fake.gate = undefined;
+    await update;
+    await until("the new version", () => item.text === "Meem 0.21.0");
+    assert.strictEqual(item.command, "meem.installCompiler");
+    fake.build("0.21.1");
+    await vscode.commands.executeCommand(item.command as string);
+    await until("the version after a click", () => item.text === "Meem 0.21.1");
+    await open(path.join(dir, "b.txt"));
+    await until("it to go", () => !api.status.visible);
+  });
+});
+
+describe("the folders of installed compilers", () => {
+  let root: string;
+  beforeEach(() => (root = fs.mkdtempSync(path.join(os.tmpdir(), "meem-folders-"))));
+  afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  it("a lock keeps others out, and one left by an editor that ended does not", async () => {
+    await exclusively(root, async () => {
+      await assert.rejects(exclusively(root, async () => undefined), BusyError);
+    });
+    const gone = spawn("/bin/true");
+    await new Promise((r) => gone.once("exit", r));
+    fs.writeFileSync(path.join(root, ".lock"), String(gone.pid));
+    assert.strictEqual(await exclusively(root, async () => 7), 7);
+    assert.ok(!fs.existsSync(path.join(root, ".lock")));
+    await assert.rejects(exclusively(root, async () => assert.fail("x")), /x/);
+    assert.ok(!fs.existsSync(path.join(root, ".lock")), "released after a failure");
+  });
+
+  it("nothing is removed right after an update, and never the current one", async () => {
+    for (const d of ["0.19.2", "0.21.0", ".download-new", "mine"]) {
+      fs.mkdirSync(path.join(root, d));
+    }
+    const current = { dir: path.join(root, "0.21.0"), since: Date.now() };
+    assert.deepStrictEqual(await sweep(root, current), []);
+    assert.deepStrictEqual(await sweep(root, current, Date.now() + HOUR), ["0.19.2"]);
+    assert.deepStrictEqual(await sweep(root, current, Date.now() + 25 * HOUR), [".download-new"]);
+    assert.deepStrictEqual(fs.readdirSync(root).sort(), ["0.21.0", "mine"]);
+    assert.strictEqual(path.basename(freshFolder(root, "0.21.0")), "0.21.0-2");
+  });
+});

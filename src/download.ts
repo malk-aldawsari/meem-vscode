@@ -60,7 +60,12 @@ export async function downloadVerified(
     seen += chunk.length;
     onProgress(seen, total);
   });
-  await pipeline(body, fs.createWriteStream(file));
+  const sub = token.onCancellationRequested(() => body.destroy(new vscode.CancellationError()));
+  try {
+    await pipeline(body, fs.createWriteStream(file));
+  } finally {
+    sub.dispose();
+  }
   if (token.isCancellationRequested) {
     throw new vscode.CancellationError();
   }

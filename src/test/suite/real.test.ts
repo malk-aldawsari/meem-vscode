@@ -54,7 +54,6 @@ struct Greeting:
 
 func main():
     greetings list[Greeting] = [Greeting("Hello", 1), Greeting("مرحبا", 2)]
-    closure free(greetings)
     loop g in greetings:
         loop i in range(0, g.times):
             print(g.text, ", Meem!")

@@ -3,7 +3,8 @@ import * as fs from "fs";
 import * as path from "path";
 import { execFile } from "child_process";
 import { isSupportedPlatform, parseVersion, pickAssets, Version } from "./commandLine";
-import { downloadVerified, get, Release } from "./download";
+import { BusyError, exclusively, freshFolder, sweep } from "./compilerFiles";
+import { Asset, downloadVerified, get, Release } from "./download";
 
 export const RELEASES_API = "https://api.github.com/repos/Malk-Aldawsari/meem-compiler/releases/latest";
 
@@ -16,6 +17,14 @@ export interface Compiler {
   source: "setting" | "installed" | "PATH";
   version?: Version;
 }
+
+export interface LatestRelease {
+  version: Version;
+  archive: Asset;
+  checksum: Asset;
+}
+
+type Progress = vscode.Progress<{ message?: string; increment?: number }>;
 
 interface InstalledState {
   version: string;
@@ -84,14 +93,22 @@ function findOnPath(name: string): string | undefined {
 
 export class CompilerManager {
   private installing: Promise<Compiler | undefined> | undefined;
+  private updatingNow: Promise<unknown> | undefined;
+  /** The version that is being installed. */
+  updating: string | undefined;
+  /** The executable `installed()` gave last; null for none. */
+  private seen: string | null | undefined;
   private readonly versions = new Map<string, Promise<Version | undefined>>();
   private readonly installedEmitter = new vscode.EventEmitter<void>();
-  /** Fires after a compiler was installed or updated. */
+  /** Fires after a compiler was installed or updated, by this window or another. */
   readonly onDidInstall = this.installedEmitter.event;
+  private readonly progressEmitter = new vscode.EventEmitter<void>();
+  /** Fires when `updating` changes. */
+  readonly onDidChangeProgress = this.progressEmitter.event;
 
   constructor(private readonly context: vscode.ExtensionContext, private readonly log: vscode.OutputChannel) {}
 
-  private get root(): string {
+  get root(): string {
     return path.join(this.context.globalStorageUri.fsPath, "compiler");
   }
 
@@ -100,11 +117,41 @@ export class CompilerManager {
   }
 
   installed(): InstalledState | undefined {
+    let state: InstalledState | undefined;
     try {
-      const state = JSON.parse(fs.readFileSync(this.stateFile(), "utf8")) as InstalledState;
-      return isExecutable(state.executable) ? state : undefined;
+      state = JSON.parse(fs.readFileSync(this.stateFile(), "utf8")) as InstalledState;
+      state = isExecutable(state.executable) ? state : undefined;
     } catch {
-      return undefined;
+      state = undefined;
+    }
+    const executable = state?.executable ?? null;
+    if (this.seen !== undefined && this.seen !== executable && executable) {
+      setImmediate(() => this.installedEmitter.fire()); // another window updated it
+    }
+    this.seen = executable;
+    return state;
+  }
+
+  /** Whether a file belongs to a compiler the extension installed. */
+  owns(file: string): boolean {
+    return file.startsWith(this.root + path.sep);
+  }
+
+  /** Removes the versions before the installed one, unless something still runs them. */
+  async sweep(now = Date.now()): Promise<void> {
+    if (!this.installed()) {
+      return;
+    }
+    try {
+      await exclusively(this.root, async () => {
+        const state = this.installed(); // again: another window may have changed it until now
+        const removed = state ? await sweep(this.root, { dir: state.dir, since: fs.statSync(this.stateFile()).mtimeMs }, now) : [];
+        if (removed.length) {
+          this.log.appendLine(`removed ${removed.join(", ")}, which nothing uses any more`);
+        }
+      });
+    } catch (err) {
+      this.log.appendLine(`could not remove an older compiler: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
@@ -195,6 +242,32 @@ export class CompilerManager {
     await this.install();
   }
 
+  /** The Install/Update command. A compiler of the user's own stays theirs: say so before installing another. */
+  async installCommand(): Promise<Compiler | undefined> {
+    const current = await this.resolve(true);
+    const version = current?.version?.raw ?? "(unknown version)";
+    if (current?.source === "setting") {
+      const choice = await vscode.window.showInformationMessage(
+        `Meem ${version} comes from the "meem.path" setting, and the extension does not update it. Clear the setting to use a compiler that the extension installs and updates.`,
+        "Open Settings"
+      );
+      if (choice) {
+        void vscode.commands.executeCommand("workbench.action.openSettings", "meem.path");
+      }
+      return undefined;
+    }
+    if (current?.source === "PATH") {
+      const choice = await vscode.window.showInformationMessage(
+        `Meem ${version} comes from your PATH, and the extension does not change it. Install the latest official release for the extension to use instead?`,
+        "Install"
+      );
+      if (!choice) {
+        return undefined;
+      }
+    }
+    return this.install();
+  }
+
   install(): Promise<Compiler | undefined> {
     if (!this.installing) {
       this.installing = this.doInstall().finally(() => {
@@ -212,23 +285,32 @@ export class CompilerManager {
     try {
       return await vscode.window.withProgress(
         { location: vscode.ProgressLocation.Notification, title: "Meem", cancellable: true },
-        (progress, token) => this.download(progress, token)
+        async (progress, token) => {
+          await this.updatingNow?.catch(() => undefined); // its failure is quiet; this one's is not
+          progress.report({ message: "Looking up the latest compiler release…" });
+          const release = await this.latest(token);
+          const { version } = release;
+          const installed = await this.place(release, progress, token);
+          vscode.window.showInformationMessage(
+            installed ? `Meem ${version.raw} is installed.` : `Meem ${version.raw} is already installed and is the latest release.`
+          );
+          return { path: this.installed()!.executable, source: "installed", version } as const;
+        }
       );
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       this.log.appendLine(`install failed: ${message}`);
-      if (!(err instanceof vscode.CancellationError)) {
+      if (err instanceof BusyError) {
+        vscode.window.showInformationMessage("Another window is installing the Meem compiler. It will be used here too.");
+      } else if (!(err instanceof vscode.CancellationError) && (err as Error)?.name !== "AbortError") {
         vscode.window.showErrorMessage(`Installing the Meem compiler failed: ${message}`);
       }
       return undefined;
     }
   }
 
-  private async download(
-    progress: vscode.Progress<{ message?: string; increment?: number }>,
-    token: vscode.CancellationToken
-  ): Promise<Compiler | undefined> {
-    progress.report({ message: "Looking up the latest compiler release…" });
+  /** What the latest release holds for this machine. */
+  async latest(token: vscode.CancellationToken): Promise<LatestRelease> {
     const release = (await (await get(releasesApi(), token)).json()) as Release;
     const { archive, checksum } = pickAssets(release.assets || []);
     if (!archive || !checksum) {
@@ -238,63 +320,90 @@ export class CompilerManager {
     if (!version) {
       throw new Error(`cannot read a version from release ${release.tag_name}`);
     }
-    const current = this.installed();
-    if (current && current.version === version.raw) {
-      vscode.window.showInformationMessage(`Meem ${version.raw} is already installed and is the latest release.`);
-      return { path: current.executable, source: "installed", version };
-    }
+    return { version, archive, checksum };
+  }
 
-    fs.mkdirSync(this.root, { recursive: true });
-    const work = fs.mkdtempSync(path.join(this.root, ".download-"));
+  /** Installs a release with no message at all; throws when it cannot. False: it is there already. */
+  async update(release: LatestRelease): Promise<boolean> {
+    if (this.installing) {
+      return false; // the user is at it
+    }
+    const source = new vscode.CancellationTokenSource();
+    const update = this.place(release, { report: () => undefined }, source.token);
+    this.updatingNow = update;
     try {
-      const archivePath = path.join(work, archive.name);
-      progress.report({ message: `Downloading Meem ${version.raw}…` });
-      let reported = 0;
-      const actual = await downloadVerified(archive, checksum, archivePath, token, (bytes, total) => {
-        const pct = total ? Math.floor((bytes / total) * 90) : 0;
-        if (pct > reported) {
-          progress.report({ increment: pct - reported, message: `Downloading Meem ${version.raw}… ${Math.round(bytes / 1048576)} MB` });
-          reported = pct;
-        }
-      });
-      this.log.appendLine(`downloaded ${archive.name}, sha256 ${actual} verified`);
-
-      progress.report({ message: "Unpacking…" });
-      const unpackDir = path.join(work, "unpacked");
-      fs.mkdirSync(unpackDir);
-      // GNU tar refuses members with ".." or absolute paths by default.
-      await exec("tar", ["-xJf", archivePath, "-C", unpackDir, "--no-same-owner", "--no-same-permissions"], 300000);
-      const top = fs.readdirSync(unpackDir);
-      const base = top.length === 1 && fs.statSync(path.join(unpackDir, top[0])).isDirectory() ? path.join(unpackDir, top[0]) : unpackDir;
-      const relExe = path.relative(unpackDir, path.join(base, "meem"));
-      if (!isExecutable(path.join(unpackDir, relExe))) {
-        throw new Error(`${archive.name} holds no executable "meem"`);
-      }
-
-      const finalDir = path.join(this.root, version.raw);
-      fs.rmSync(finalDir, { recursive: true, force: true });
-      fs.renameSync(unpackDir, finalDir);
-      const executable = path.join(finalDir, relExe);
-      const reported_version = await compilerVersion(executable);
-      if (!reported_version) {
-        throw new Error(`the downloaded compiler does not run (${executable} --version failed)`);
-      }
-      const state: InstalledState = { version: version.raw, dir: finalDir, executable };
-      fs.writeFileSync(this.stateFile(), JSON.stringify(state, null, 2));
-
-      // Remove older installed versions.
-      for (const entry of fs.readdirSync(this.root)) {
-        const full = path.join(this.root, entry);
-        if (entry !== version.raw && /^\d+\.\d+\.\d+/.test(entry) && fs.statSync(full).isDirectory()) {
-          fs.rmSync(full, { recursive: true, force: true });
-        }
-      }
-      this.log.appendLine(`installed Meem ${version.raw} at ${executable}`);
-      vscode.window.showInformationMessage(`Meem ${version.raw} is installed.`);
-      this.installedEmitter.fire();
-      return { path: executable, source: "installed", version: reported_version };
+      return await update;
     } finally {
-      fs.rmSync(work, { recursive: true, force: true });
+      this.updatingNow = undefined;
+      source.dispose();
     }
+  }
+
+  /**
+   * Downloads, verifies and tries a release beside the installed one, and only then makes it
+   * the one to use. False when it is installed already.
+   */
+  private place(release: LatestRelease, progress: Progress, token: vscode.CancellationToken): Promise<boolean> {
+    const { version, archive, checksum } = release;
+    return exclusively(this.root, async () => {
+      if (this.installed()?.version === version.raw) {
+        return false;
+      }
+      this.updating = version.raw;
+      this.progressEmitter.fire();
+      const work = fs.mkdtempSync(path.join(this.root, ".download-"));
+      try {
+        const archivePath = path.join(work, archive.name);
+        progress.report({ message: `Downloading Meem ${version.raw}…` });
+        let reported = 0;
+        const actual = await downloadVerified(archive, checksum, archivePath, token, (bytes, total) => {
+          const pct = total ? Math.floor((bytes / total) * 90) : 0;
+          if (pct > reported) {
+            progress.report({ increment: pct - reported, message: `Downloading Meem ${version.raw}… ${Math.round(bytes / 1048576)} MB` });
+            reported = pct;
+          }
+        });
+        this.log.appendLine(`downloaded ${archive.name}, sha256 ${actual} verified`);
+
+        progress.report({ message: "Unpacking…" });
+        const unpacked = path.join(work, "unpacked");
+        fs.mkdirSync(unpacked);
+        // GNU tar refuses members with ".." or absolute paths by default.
+        await exec("tar", ["-xJf", archivePath, "-C", unpacked, "--no-same-owner", "--no-same-permissions"], 300000);
+        const top = fs.readdirSync(unpacked);
+        const inner = top.length === 1 && fs.statSync(path.join(unpacked, top[0])).isDirectory() ? top[0] : "";
+        const name = path.join(inner, "meem");
+        const fresh = path.join(unpacked, name);
+        if (!isExecutable(fresh)) {
+          throw new Error(`${archive.name} holds no executable "meem"`);
+        }
+        progress.report({ message: "Trying it…" });
+        if (!(await compilerVersion(fresh))) {
+          throw new Error(`the downloaded compiler does not run (${name} --version failed)`);
+        }
+        await exec(fresh, ["--self-test"], 120000).catch((err: Error & { stderr?: string; stdout?: string }) => {
+          throw new Error(`the downloaded compiler fails its self-check: ${(err.stderr || err.stdout || err.message).trim()}`);
+        });
+        if (token.isCancellationRequested) {
+          throw new vscode.CancellationError();
+        }
+
+        const dir = freshFolder(this.root, version.raw);
+        fs.renameSync(unpacked, dir);
+        const state: InstalledState = { version: version.raw, dir, executable: path.join(dir, name) };
+        // In one step: another window may read it at any time.
+        const next = path.join(work, "installed.json");
+        fs.writeFileSync(next, JSON.stringify(state, null, 2));
+        fs.renameSync(next, this.stateFile());
+        this.seen = state.executable;
+        this.log.appendLine(`installed Meem ${version.raw} at ${state.executable}`);
+      } finally {
+        this.updating = undefined;
+        await fs.promises.rm(work, { recursive: true, force: true });
+        this.progressEmitter.fire();
+      }
+      this.installedEmitter.fire();
+      return true;
+    });
   }
 }

@@ -52,7 +52,6 @@ func main():
     loop g in greetings:
         loop i in range(0, g.times):
             print(g.text, ", Meem!")
-    free(greetings)
     err = fs.write_file("done.txt", "ok")
     if err != nil:
         print("could not write: ", err)

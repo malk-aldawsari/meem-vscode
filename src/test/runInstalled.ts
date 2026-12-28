@@ -66,9 +66,22 @@ async function serve(vsix: string): Promise<{ url: string; close: () => void }> 
   return { url, close: () => server.close() };
 }
 
+/** Puts a compiler where an earlier version of the extension installed it. */
+function seedCompiler(dir: string, from: string): void {
+  const version = JSON.parse(execFileSync(path.join(from, "meem"), ["--version", "--json"], { encoding: "utf8" })).version as string;
+  const root = path.join(dir, "user", "User", "globalStorage", "meemlang.meem", "compiler");
+  fs.rmSync(root, { recursive: true, force: true });
+  const executable = path.join(root, version, path.basename(from), "meem");
+  fs.cpSync(from, path.dirname(executable), { recursive: true, verbatimSymlinks: true });
+  fs.writeFileSync(path.join(root, "installed.json"), JSON.stringify({ version, dir: path.join(root, version), executable }));
+}
+
 async function main(): Promise<void> {
   // MEEM_TEST_GITHUB=1: an old copy is updated from the latest release on GitHub.
   const github = process.env.MEEM_TEST_GITHUB === "1";
+  // MEEM_TEST_UPGRADE_FROM=/a/meem-0.19.2-linux-x86_64:/another: the extension starts with this
+  // compiler installed, and updates it from GitHub by itself.
+  const upgrades = (process.env.MEEM_TEST_UPGRADE_FROM ?? "").split(":").filter(Boolean);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "meem-installed-"));
   let server: { url: string; close: () => void } | undefined;
   try {
@@ -90,7 +103,11 @@ async function main(): Promise<void> {
     const workspace = path.join(dir, "workspace");
     fs.mkdirSync(workspace);
 
-    for (const phase of github ? ["github"] : ["update", "updated"]) {
+    const phases = upgrades.length ? upgrades.map((from) => ({ phase: "compiler", from })) : (github ? ["github"] : ["update", "updated"]).map((phase) => ({ phase, from: "" }));
+    for (const { phase, from } of phases) {
+      if (from) {
+        seedCompiler(dir, from);
+      }
       await runTests({
         vscodeExecutablePath: editor,
         extensionDevelopmentPath: host,
@@ -106,7 +123,7 @@ async function main(): Promise<void> {
           "--disable-dev-shm-usage",
         ],
         extensionTestsEnv: {
-          MEEM_VSCODE_SKIP_FIRST_RUN: "1",
+          ...(from ? {} : { MEEM_VSCODE_SKIP_FIRST_RUN: "1" }),
           ...(github ? {} : { MEEM_VSCODE_SELF_RELEASES_API: `${server.url}/latest` }),
           MEEM_TEST_SERVER: server.url,
           MEEM_TEST_PHASE: phase,

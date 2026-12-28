@@ -14,12 +14,13 @@ interface Snippet {
 const PROGRAMS: Record<string, string> = {
   "Main function": "HERE\n",
   Function: "HERE\n\nfunc main():\n    print(name(1))\n",
-  "Loop over items": "func main():\n    items = [1, 2]\n    HERE\n    free(items)\n",
+  "Loop over items": "func main():\n    items = [1, 2]\n    HERE\n",
   "Loop over a range": "func main():\n    HERE\n",
   "Loop while a condition holds": "func main():\n    condition = true\n    HERE\n",
   "If error": 'func main():\n    value, err = parse("1", i64)\n    HERE\n    print(value)\n',
   "Call that may fail": "func main():\n    HERE\n    print(value)\n",
   Struct: "HERE\n\nfunc main():\n    print(Name(1))\n",
+  Danger: "func main():\n    HERE\n",
   Match: "func main():\n    value = 1\n    HERE\n",
 };
 
@@ -66,6 +67,7 @@ describe("snippets", function () {
       ["loop", "loop item in items:\n    "],
       ["iferr", "if err != nil:\n    "],
       ["struct", "struct Name:\n    field i64"],
+      ["danger", "danger:\n    p = new(0)\n    closure free(p)\n    "],
       ["match", "match value:\n    case 1:\n        "],
     ]) {
       await replaceAll(editor, prefix);

@@ -89,7 +89,7 @@ export class Checker implements vscode.Disposable {
       }
       // The standard library is not the user's to fix, and uses names only it may use.
       await this.language.ready;
-      if (this.language.project.isStandard(doc.fileName)) {
+      if (this.language.project.isStandard(doc.fileName) || this.compilers.owns(doc.fileName)) {
         return;
       }
       const result = await this.limiter.run(async () =>

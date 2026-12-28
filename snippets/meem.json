@@ -39,6 +39,11 @@
     "description": "A struct with its fields",
     "body": ["struct ${1:Name}:", "    ${2:field} ${3:i64}$0"]
   },
+  "Danger": {
+    "prefix": "danger",
+    "description": "Pointers, slices, allocators and C calls are written inside it",
+    "body": ["danger:", "    ${1:p} = new(${2:0})", "    closure free($1)", "    ${0:print(deref($1))}"]
+  },
   "Match": {
     "prefix": "match",
     "description": "Chooses by value",

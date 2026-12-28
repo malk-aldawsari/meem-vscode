@@ -27,7 +27,7 @@ A copy installed this way looks for a newer release on GitHub once a day at most
   ![A function's signature and documentation on hover](images/screenshot-hover.png)
 
 - **Go to definition** (`F12`), into imported files and the standard library too, and **rename** (`F2`) across the project. A rename is refused, with the reason, when a use of the name cannot be understood, when the new name is taken, or when the compiler finds that it would break the program.
-- **Snippets**: `main`, `func`, `loop` (over items, `loop range`, `loop while`), `iferr`, `valerr`, `struct` and `match`.
+- **Snippets**: `main`, `func`, `loop` (over items, `loop range`, `loop while`), `iferr`, `valerr`, `struct`, `match` and `danger`.
 - **Syntax highlighting**, comment toggling, bracket matching, and indentation after a line that ends with `:`. The keyword lists are generated from the compiler itself (`meem --list-keywords --json`).
 - **Run** (▶ in the editor title bar, or `Ctrl+F5`): saves the file and runs it in the integrated terminal, from the file's own directory. The extension checks the installed compiler's version and uses the right command: `meem file.me` before 0.20, `meem run file.me` from 0.20 on.
 
@@ -35,6 +35,8 @@ A copy installed this way looks for a newer release on GitHub once a day at most
 
 - **Build** (the ▶ menu, or **Meem: Build Executable**): `meem build file.me`, a standalone executable beside the source.
 - **Compiler installation**: on first use, when no compiler is found, the extension downloads the latest official release from [GitHub](https://github.com/Malk-Aldawsari/meem-compiler/releases), verifies its SHA-256 checksum, and unpacks it into the extension's private storage. Nothing is installed system-wide. **Meem: Install/Update Compiler** fetches a newer release at any time.
+- **Compiler updates**: when the editor starts, and once a day at most, the extension looks for a newer compiler release and installs it by itself, then says **Meem updated to X** with a **What's new** button. The new version is verified (SHA-256) and tried before it is used, and the old one stays until then and for as long as a program runs with it. Without a network, or when anything fails, the old one goes on. Turn this off with `meem.autoUpdateCompiler`. A compiler of your own, from `meem.path` or your `PATH`, is never changed: you are told once for each release that it is older.
+- **The compiler's version** is in the status bar while a `.me` file is in front; a click runs **Meem: Install/Update Compiler**.
 
 ![Building a standalone executable](images/screenshot-build.png)
 
@@ -49,6 +51,7 @@ The Meem compiler runs on **Linux x86_64** only for now. On other systems the ex
 | `meem.path` | empty | Path to a `meem` compiler you installed yourself. It takes precedence over everything else. |
 | `meem.checkOnSave` | `true` | Check a file with the compiler when it is opened or saved. |
 | `meem.checkForUpdates` | `true` | Look for a newer release of the extension once a day, when it was installed from a `.vsix` file. |
+| `meem.autoUpdateCompiler` | `true` | Install a newer compiler release by itself, once a day at most, when the extension installed the compiler. |
 | `meem.autoInstall` | `true` | On first use, download the latest release when no compiler is found. |
 
 The compiler is looked up in this order: `meem.path`, then the one the extension installed, then `meem` on your `PATH`.
@@ -94,6 +97,7 @@ Variables, given with `-e`:
 - `MEEM_TEST_REAL=1`: also download the real compiler from GitHub, and run and build a program with it.
 - `MEEM_TEST_PART=suite` or `installed`: only the main suite, or only the tests of the packed and installed extension and its update.
 - `MEEM_TEST_GITHUB=1` (with `MEEM_TEST_PART=installed`): update an old copy from the latest release on GitHub.
+- `MEEM_TEST_UPGRADE_FROM=/path/meem-0.19.2-linux-x86_64` (with `MEEM_TEST_PART=installed`; several with `:`): start with this compiler installed, and update it from GitHub.
 - `MEEM_SCREENSHOT_DIR=/work/test-output`: also take the pictures in `images/`.
 - `MEEM_TEST_ONLY=rename`: only the test files whose name has this in it.
 

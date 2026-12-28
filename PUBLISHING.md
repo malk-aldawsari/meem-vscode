@@ -25,7 +25,8 @@
    curl -fLO https://github.com/Malk-Aldawsari/meem-vscode/releases/latest/download/meem.vsix.sha256
    sha256sum -c meem.vsix.sha256
    ```
-   ثم اختبار تحديث نسخة قديمة من GitHub نفسه: `MEEM_TEST_PART=installed MEEM_TEST_GITHUB=1` في الحاوية.
+   ثم اختبار ترقية المجمّع من إصدار قديم: `MEEM_TEST_PART=installed MEEM_TEST_UPGRADE_FROM=/path/meem-0.19.2-linux-x86_64`،
+   واختبار تحديث نسخة قديمة من GitHub نفسه: `MEEM_TEST_PART=installed MEEM_TEST_GITHUB=1` في الحاوية.
 
 ## المتجران (لاحقاً، إن أردت)
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+
+- **The compiler updates itself**: when the editor starts, and once a day at most, a newer release is downloaded, verified (SHA-256), tried, and then used, without a question. A message says **Meem updated to X**, with a **What's new** button. The old version stays until the new one works, and while a program runs with it; when anything fails, it simply goes on. Off with the new setting `meem.autoUpdateCompiler`. A compiler from `meem.path` or `PATH` is never changed; you are told once for each release that it is older.
+- **The compiler's version in the status bar** for `.me` files; a click runs **Meem: Install/Update Compiler**.
+- Updated to Meem 0.21.0: lists and maps are freed by themselves, and pointers are written inside `danger`. New snippet `danger`, and the examples no longer call `free`. Programs written for 0.20 may need changes: see the [migration guide](https://github.com/Malk-Aldawsari/meem-compiler/blob/v0.21.0/docs/handbook/migration/0.20-to-0.21.md).
+- **Meem: Install/Update Compiler** no longer installs a second compiler without a word when yours comes from `meem.path` or `PATH`.
+- Cancelling a download stops it at once.
+
 ## 0.4.1
 
 - **Updates**: a copy installed from a `.vsix` file looks for a newer release on GitHub once a day at most and offers it with an **Update** button. The file's SHA-256 is verified before it is installed, and nothing is installed without the button. Off with `meem.checkForUpdates`; never for a copy installed from a store.
