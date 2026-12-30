@@ -17,6 +17,10 @@ export interface Asset {
 
 export interface Release {
   tag_name: string;
+  /** The release notes. */
+  body?: string | null;
+  draft?: boolean;
+  prerelease?: boolean;
   assets: Asset[];
 }
 

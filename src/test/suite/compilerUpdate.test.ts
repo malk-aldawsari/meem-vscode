@@ -8,6 +8,8 @@ import * as vscode from "vscode";
 import { ChildProcess, spawn } from "child_process";
 import type { MeemApi } from "../../extension";
 import { FakeReleases } from "../fakeReleases";
+import { marked, plan, Published } from "../../breaking";
+import { parseVersion } from "../../commandLine";
 import { BusyError, exclusively, freshFolder, inUse, sweep } from "../../compilerFiles";
 import { activate, closeAll, open, project, until, useCompiler } from "../helpers";
 
@@ -50,9 +52,10 @@ describe("the compiler's updates", function () {
     // Every test starts with 0.19.2 installed, and a day since the last check.
     fs.rmSync(root, { recursive: true, force: true });
     fake.cut = false;
+    fake.clear();
     fake.build("0.19.2");
     assert.ok(await api.compilers.install());
-    fake.build("0.21.0");
+    fake.build("0.19.5");
     fake.requests = [];
     messages = [];
   });
@@ -72,9 +75,9 @@ describe("the compiler's updates", function () {
 
   it("installs a newer release without a question, and says so once with What's new", async () => {
     await nextDay();
-    assert.strictEqual(version(), "0.21.0");
-    assert.strictEqual((await api.compilers.resolve(true))?.version?.raw, "0.21.0");
-    assert.deepStrictEqual(messages, ["Meem updated to 0.21.0 | What's new"]);
+    assert.strictEqual(version(), "0.19.5");
+    assert.strictEqual((await api.compilers.resolve(true))?.version?.raw, "0.19.5");
+    assert.deepStrictEqual(messages, ["Meem updated to 0.19.5 | What's new"]);
     await nextDay();
     assert.strictEqual(messages.length, 1);
   });
@@ -87,7 +90,7 @@ describe("the compiler's updates", function () {
       answer = "What's new";
       await nextDay();
       await until("the page", () => opened.length > 0);
-      assert.deepStrictEqual(opened, ["https://github.com/Malk-Aldawsari/meem-compiler/releases/tag/v0.21.0"]);
+      assert.deepStrictEqual(opened, ["https://github.com/Malk-Aldawsari/meem-compiler/releases/tag/v0.19.5"]);
     } finally {
       Object.defineProperty(vscode.env, "openExternal", { configurable: true, writable: true, value: openExternal });
     }
@@ -121,7 +124,7 @@ describe("the compiler's updates", function () {
   const failures: [string, () => void | (() => void)][] = [
     ["the sha256 does not match", () => void (fake.digest = "0".repeat(64))],
     ["the connection breaks in the middle", () => void (fake.cut = true)],
-    ["the new compiler fails its self-check", () => fake.build("0.21.0", 1)],
+    ["the new compiler fails its self-check", () => fake.build("0.19.5", 1)],
     [
       "there is no network",
       () => {
@@ -154,7 +157,7 @@ describe("the compiler's updates", function () {
     running = spawn(program, ["300"]);
     await until("it to start", () => inUse(old.dir));
     await nextDay(); // days later, by its clock
-    assert.strictEqual(version(), "0.21.0");
+    assert.strictEqual(version(), "0.19.5");
     await api.compilers.sweep(day);
     assert.strictEqual(running.exitCode, null);
     assert.ok(fs.existsSync(program), "still there while it runs");
@@ -166,11 +169,123 @@ describe("the compiler's updates", function () {
     assert.ok(fs.existsSync(api.compilers.installed()!.executable));
   });
 
+  const question = (next: string, now: string, guide: string) =>
+    `Meem ${next} changes the language, and programs written for ${now} may need changes: ` +
+    `[migration guide](https://github.com/Malk-Aldawsari/meem-compiler/${guide}). ` +
+    `Until you update, ${now} goes on working. You can update later from the status bar. | Update | Not now`;
+
+  it("asks once before a release that breaks programs; Not now keeps the old one, and the status bar updates later", async () => {
+    const dir = project({ "a.me": "func main():\n    print(1)\n" });
+    await open(path.join(dir, "a.me"));
+    fake.clear();
+    fake.build("0.20.0");
+    answer = "Not now";
+    await nextDay();
+    const asked = question("0.20.0", "0.19.2", "blob/v0.20.0/docs/handbook/migration/0.19-to-0.20.md");
+    assert.deepStrictEqual(messages, [asked]);
+    const { item } = api.status;
+    await until("the status bar to offer it", () => item.text === "Meem 0.19.2 $(arrow-circle-up)");
+    assert.match(String(item.tooltip), /Meem 0\.20\.0 is available, and it changes the language\. Click to update/);
+    assert.strictEqual(version(), "0.19.2");
+    assert.ok((await api.compilers.resolve(true))!.path.includes("0.19.2"));
+    await nextDay();
+    // The next release of the same line is not another question, but it is what a click installs.
+    fake.build("0.20.1");
+    await nextDay();
+    assert.deepStrictEqual(messages, [asked]);
+    assert.ok(!fake.requests.some((r) => r.startsWith("/dl/")), "nothing was downloaded");
+    await vscode.commands.executeCommand(item.command as string);
+    assert.strictEqual(version(), "0.20.1");
+    assert.deepStrictEqual(messages.slice(1), ["Meem 0.20.1 is installed."]);
+    await until("the status bar after it", () => item.text === "Meem 0.20.1");
+    // Another release that breaks programs is another question.
+    fake.build("0.21.0");
+    await nextDay();
+    assert.strictEqual(messages.length, 3);
+    assert.strictEqual(version(), "0.20.1");
+  });
+
+  it("Update installs it", async () => {
+    fake.build("0.20.0");
+    answer = "Update";
+    // The safe release first, by itself; its message takes the answer, so the question gets its own.
+    const pressed = vscode.window.showInformationMessage;
+    (vscode.window as any).showInformationMessage = async (text: string, ...items: string[]) => {
+      messages.push(text);
+      return items.includes("Update") ? "Update" : undefined;
+    };
+    try {
+      await nextDay();
+      await until("the update", () => version() === "0.20.0");
+      await until("the message", () => messages.length === 3);
+    } finally {
+      vscode.window.showInformationMessage = pressed;
+      answer = undefined;
+    }
+    assert.strictEqual(messages[0], "Meem updated to 0.19.5");
+    assert.match(messages[1], /^Meem 0\.20\.0 changes the language, and programs written for 0\.19\.5 may/);
+    assert.strictEqual(messages[2], "Meem 0.20.0 is installed.");
+  });
+
+  it("installs what is safe on the way by itself, and asks about the rest", async () => {
+    fake.build("0.19.6");
+    fake.build("0.20.0");
+    fake.build("0.21.3");
+    await nextDay();
+    assert.strictEqual(version(), "0.19.6");
+    assert.deepStrictEqual(messages, ["Meem updated to 0.19.6 | What's new", question("0.21.3", "0.19.6", "tree/v0.21.3/docs/handbook/migration")]);
+    // A safe release that comes after the answer is installed, too.
+    fake.build("0.19.7");
+    fake.build("0.21.4");
+    await nextDay();
+    assert.strictEqual(version(), "0.19.7");
+    assert.strictEqual(messages.length, 3);
+  });
+
+  it("still asks when the safe release on the way fails", async () => {
+    fake.clear();
+    fake.build("0.19.6", 1);
+    fake.build("0.20.0");
+    await nextDay();
+    assert.strictEqual(version(), "0.19.2");
+    assert.strictEqual(messages.length, 1);
+    assert.match(messages[0], /^Meem 0\.20\.0 changes the language/);
+  });
+
+  it("follows the mark in the notes, of a release in the middle too", async () => {
+    fake.clear();
+    fake.build("0.20.0", 0, "Notes\n<!-- meem:compatible -->\n");
+    fake.build("0.20.1", 0, "<!-- meem:breaking -->");
+    fake.build("0.20.2");
+    await nextDay();
+    assert.strictEqual(version(), "0.20.0");
+    assert.deepStrictEqual(messages, ["Meem updated to 0.20.0 | What's new", question("0.20.2", "0.20.0", "blob/v0.20.2/docs/handbook/migration/0.20-to-0.20.1.md")]);
+  });
+
+  it("the command asks too, when the user was not asked yet", async () => {
+    fake.build("0.20.0");
+    answer = "Not now";
+    await vscode.commands.executeCommand("meem.installCompiler");
+    assert.strictEqual(version(), "0.19.2");
+    assert.strictEqual(messages.length, 1);
+    await nextDay(); // asked already; what is safe still comes
+    assert.strictEqual(version(), "0.19.5");
+    assert.strictEqual(messages.length, 2);
+    process.env.MEEM_VSCODE_RELEASES_API = "http://127.0.0.1:9/releases/latest";
+    try {
+      await vscode.commands.executeCommand("meem.installCompiler");
+    } finally {
+      process.env.MEEM_VSCODE_RELEASES_API = `${fake.url}/releases/latest`;
+    }
+    assert.match(messages[2], /^Installing the Meem compiler failed/);
+  });
+
   it("does not touch a compiler from meem.path, and says once that it is old", async () => {
     const own = path.join(tmp, "own-meem");
     const script = `#!/bin/sh\necho '{"version": "0.20.3"}'\n`;
     fs.writeFileSync(own, script, { mode: 0o755 });
     await useCompiler(own);
+    fake.build("0.21.0");
     await nextDay();
     await nextDay();
     assert.strictEqual(messages.length, 1);
@@ -194,6 +309,7 @@ describe("the compiler's updates", function () {
     fs.writeFileSync(path.join(bin, "meem"), `#!/bin/sh\necho '{"version": "0.20.3"}'\n`, { mode: 0o755 });
     const { PATH } = process.env;
     process.env.PATH = `${bin}:${PATH}`;
+    fake.build("0.21.0");
     try {
       await nextDay();
       await nextDay();
@@ -222,10 +338,10 @@ describe("the compiler's updates", function () {
     let told = 0;
     const sub = api.compilers.onDidInstall(() => told++);
     const state = api.compilers.installed()!;
-    const dir = path.join(root, "0.20.9");
+    const dir = path.join(root, "0.19.4");
     fs.cpSync(state.dir, dir, { recursive: true });
-    fs.writeFileSync(path.join(root, "installed.json"), JSON.stringify({ version: "0.20.9", dir, executable: path.join(dir, path.relative(state.dir, state.executable)) }));
-    assert.strictEqual((await api.compilers.resolve(true))?.version?.raw, "0.20.9");
+    fs.writeFileSync(path.join(root, "installed.json"), JSON.stringify({ version: "0.19.4", dir, executable: path.join(dir, path.relative(state.dir, state.executable)) }));
+    assert.strictEqual((await api.compilers.resolve(true))?.version?.raw, "0.19.4");
     await until("this window to ask the new compiler", () => told === 1);
     sub.dispose();
   });
@@ -242,13 +358,45 @@ describe("the compiler's updates", function () {
     letItGo();
     fake.gate = undefined;
     await update;
-    await until("the new version", () => item.text === "Meem 0.21.0");
+    await until("the new version", () => item.text === "Meem 0.19.5");
     assert.strictEqual(item.command, "meem.installCompiler");
-    fake.build("0.21.1");
+    fake.build("0.19.6");
     await vscode.commands.executeCommand(item.command as string);
-    await until("the version after a click", () => item.text === "Meem 0.21.1");
+    await until("the version after a click", () => item.text === "Meem 0.19.6");
     await open(path.join(dir, "b.txt"));
     await until("it to go", () => !api.status.visible);
+  });
+});
+
+describe("which releases break programs", () => {
+  const r = (raw: string, notes = "") => ({ version: parseVersion(raw)!, notes });
+  const of = (now: string, latest: Published, ...others: Published[]) => {
+    const p = plan(parseVersion(now)!, latest, others);
+    return [p.safe?.version.raw, p.breaking?.version.raw, p.guide?.split("/").pop()];
+  };
+
+  it("before 1.0 the middle number, and from 1.0 on the first", () => {
+    assert.deepStrictEqual(of("0.22.1", r("0.22.2")), ["0.22.2", undefined, undefined]);
+    assert.deepStrictEqual(of("0.22.1", r("0.23.0")), [undefined, "0.23.0", "0.22-to-0.23.md"]);
+    assert.deepStrictEqual(of("0.30.2", r("1.0.0")), [undefined, "1.0.0", "0.30-to-1.0.md"]);
+    assert.deepStrictEqual(of("1.0.0", r("1.4.0")), ["1.4.0", undefined, undefined]);
+    assert.deepStrictEqual(of("1.4.0", r("2.0.0")), [undefined, "2.0.0", "1.4-to-2.0.md"]);
+  });
+
+  it("0.22.1 breaks them, whatever its notes say, and so does what follows it", () => {
+    assert.deepStrictEqual(of("0.22.0", r("0.22.1")), [undefined, "0.22.1", "0.22-to-0.22.1.md"]);
+    assert.deepStrictEqual(of("0.22.0", r("0.22.1", "<!-- meem:compatible -->")), [undefined, "0.22.1", "0.22-to-0.22.1.md"]);
+    assert.deepStrictEqual(of("0.22.0", r("0.22.2"), r("0.22.1"), r("0.22.0")), [undefined, "0.22.2", "0.22-to-0.22.1.md"]);
+    assert.deepStrictEqual(of("0.21.0", r("0.22.1"), r("0.22.0"), r("0.21.2")), ["0.21.2", "0.22.1", "migration"]);
+  });
+
+  it("the mark in the notes decides otherwise", () => {
+    assert.strictEqual(marked("a\n<!-- meem:breaking -->\nb"), "breaking");
+    assert.strictEqual(marked("<!--meem:compatible-->"), "compatible");
+    assert.strictEqual(marked("<!-- meem:compatible --><!-- meem:breaking -->"), "breaking");
+    assert.strictEqual(marked("It is breaking: meem:breaking"), undefined);
+    assert.deepStrictEqual(of("0.23.0", r("0.24.0", "<!-- meem:compatible -->")), ["0.24.0", undefined, undefined]);
+    assert.deepStrictEqual(of("0.23.0", r("0.23.1", "<!-- meem:breaking -->")), [undefined, "0.23.1", "0.23-to-0.23.1.md"]);
   });
 });
 

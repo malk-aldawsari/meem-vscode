@@ -1,5 +1,6 @@
 // A real compiler, installed by an earlier version of the extension, is updated from
-// GitHub when the editor starts, while a program runs with it.
+// GitHub when the editor starts, while a program runs with it: by itself to what breaks no
+// programs, and to the latest release when the user says so.
 import * as assert from "assert";
 import * as fs from "fs";
 import * as path from "path";
@@ -13,7 +14,7 @@ const shots = process.env.MEEM_SCREENSHOT_DIR;
 describe("the compiler's update at the start of the editor, from GitHub", function () {
   this.timeout(300000);
 
-  it("replaces the old version by itself, and a program that runs with it goes on", async () => {
+  it("replaces the old version, after a question when programs may break, and a program that runs with it goes on", async () => {
     const root = path.join(process.env.MEEM_TEST_EXTENSIONS!, "..", "user", "User", "globalStorage", "meemlang.meem", "compiler");
     const state = () => JSON.parse(fs.readFileSync(path.join(root, "installed.json"), "utf8")) as { version: string; dir: string; executable: string };
     const old = state();
@@ -39,8 +40,31 @@ describe("the compiler's update at the start of the editor, from GitHub", functi
     fs.writeFileSync(file, 'func main():\n    q = dynlist(41)\n    append(q, 1)\n    print("hello", q[0] + q[1])\n');
     await open(file);
     const api = await activate();
-    const updated = await until("the update", () => (state().version !== old.version ? state() : undefined), 240000);
-    console.log(`      ${old.version} -> ${updated.version}`);
+    const waiting = await until("the question", () => api.compilerUpdater.waiting(), 240000);
+    await until("the safe release before it", () => !api.compilers.updating && !(api.compilerUpdater as unknown as { busy: boolean }).busy, 240000);
+    const safe = state();
+    console.log(`      ${old.version} -> ${safe.version} by itself; ${waiting} waits`);
+    assert.strictEqual(parseVersion(safe.version)!.minor, oldVersion.minor);
+    await until("the status bar to offer it", () => api.status.item.text === `Meem ${safe.version} $(arrow-circle-up)`);
+    if (shots) {
+      await sleep(1500);
+      fs.mkdirSync(shots, { recursive: true });
+      execFileSync("import", ["-window", "root", path.join(shots, `question-from-${old.version}.png`)]);
+    }
+    assert.strictEqual(state().version, safe.version, "nothing more without an answer");
+    if (safe.version === old.version) {
+      // The question is the only message. One press, and time to see what it did: the next button is "Cancel".
+      const began = () => api.compilers.updating !== undefined || state().version !== old.version;
+      for (let i = 0; i < 8 && !began(); i++) {
+        await vscode.commands.executeCommand("notification.acceptPrimaryAction");
+        await until("the download", began, 4000).catch(() => undefined);
+      }
+      assert.ok(began(), "the download began after Update was pressed");
+    } else {
+      void vscode.commands.executeCommand(api.status.item.command as string); // later, from the status bar
+    }
+    const updated = await until("the update", () => (state().version === waiting ? state() : undefined), 240000);
+    console.log(`      ${safe.version} -> ${updated.version}`);
     assert.ok(compareVersions(parseVersion(updated.version)!, oldVersion) > 0);
     assert.strictEqual(JSON.parse(execFileSync(updated.executable, ["--version", "--json"], { encoding: "utf8" })).version, updated.version);
     assert.strictEqual(execFileSync(updated.executable, ["run", file], { encoding: "utf8" }).trim(), "hello 42");

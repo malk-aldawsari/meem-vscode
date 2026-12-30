@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1
+
+- **A compiler release that changes the language is no longer installed without a question.** You are asked once for each: **Update** or **Not now**, with a link to the migration guide. After **Not now** your compiler goes on working, and the update stays available from the status bar, which shows an arrow. Releases that break no programs are still installed by themselves, also those that come before the one you put off.
+- Before Meem 1.0, a change of the middle number (0.22 to 0.23) counts as breaking and a change of the last one does not, unless the release notes say otherwise. 0.22.1 counts as breaking, for its small changes of the syntax.
+
 ## 0.6.0
 
 - Updated to Meem 0.22.0: `dynlist`, `dynmap`, `not`, `char`, `swap`, `sorted` and tuples with no names are highlighted, completed and understood; `!` and the `free_*` functions of `collections` are gone. What a module offers is completed with its name: `math.sqrt`.

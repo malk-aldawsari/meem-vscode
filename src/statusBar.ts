@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import { CompilerManager } from "./compiler";
+import { CompilerUpdater } from "./compilerUpdate";
 
 /** The compiler's version, while a Meem file is in front; a click runs the update command. */
 export class CompilerStatus implements vscode.Disposable {
@@ -8,7 +9,7 @@ export class CompilerStatus implements vscode.Disposable {
   private turn = 0;
   visible = false;
 
-  constructor(private readonly compilers: CompilerManager) {
+  constructor(private readonly compilers: CompilerManager, private readonly updater: CompilerUpdater) {
     this.item.name = "Meem Compiler";
     this.item.command = "meem.installCompiler";
     const refresh = () => void this.refresh();
@@ -21,6 +22,7 @@ export class CompilerStatus implements vscode.Disposable {
       vscode.workspace.onDidChangeConfiguration((e) => e.affectsConfiguration("meem.path") && refresh()),
       compilers.onDidInstall(refresh),
       compilers.onDidChangeProgress(refresh),
+      updater.onDidChangeWaiting(refresh),
     ];
     refresh();
   }
@@ -39,8 +41,9 @@ export class CompilerStatus implements vscode.Disposable {
     const { updating } = this.compilers;
     if (compiler) {
       const from = { setting: 'from the "meem.path" setting', installed: "installed by the extension", PATH: "from your PATH" }[compiler.source];
-      this.item.text = `${updating ? "$(sync~spin) " : ""}Meem ${compiler.version?.raw ?? "(unknown version)"}`;
-      this.item.tooltip = updating ? `Updating to ${updating}…` : `Meem compiler, ${from}\n${compiler.path}\nClick to install or update`;
+      const waiting = compiler.source === "installed" && !updating ? this.updater.waiting() : undefined;
+      this.item.text = `${updating ? "$(sync~spin) " : ""}Meem ${compiler.version?.raw ?? "(unknown version)"}${waiting ? " $(arrow-circle-up)" : ""}`;
+      this.item.tooltip = updating ? `Updating to ${updating}…` : `Meem compiler, ${from}\n${compiler.path}\n${waiting ? `Meem ${waiting} is available, and it changes the language. Click to update` : "Click to install or update"}`;
     } else {
       this.item.text = updating ? "$(sync~spin) Meem" : "$(warning) Meem: no compiler";
       this.item.tooltip = updating ? `Installing ${updating}…` : "No Meem compiler was found. Click to install the latest release";

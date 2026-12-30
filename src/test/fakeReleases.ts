@@ -12,6 +12,11 @@ export class FakeReleases {
   archiveName = "";
   digest = "";
   tag = "";
+  /** The notes of the latest release. */
+  notes = "";
+  /** The releases before the latest one, the newest first. */
+  private older: { tag_name: string; body: string; assets: object[] }[] = [];
+  private readonly archives = new Map<string, { archive: Buffer; digest: string }>();
   /** What was asked for since it was last emptied. */
   requests: string[] = [];
   /** Ends the connection in the middle of the archive. */
@@ -21,7 +26,24 @@ export class FakeReleases {
 
   constructor(private readonly dir: string, readonly logFile: string) {}
 
-  build(version: string, selfTest = 0): void {
+  /** Forgets every release. */
+  clear(): void {
+    this.older = [];
+    this.tag = "";
+  }
+
+  private release(): { tag_name: string; body: string; assets: object[] } {
+    const asset = (name: string, size: number) => ({ name, browser_download_url: `${this.url}/dl/${name}`, size });
+    return { tag_name: this.tag, body: this.notes, assets: [asset(this.archiveName, this.archive.length), asset(`${this.archiveName}.sha256`, 100)] };
+  }
+
+  /** Publishes a release, which becomes the latest one. */
+  build(version: string, selfTest = 0, notes = ""): void {
+    if (this.tag && this.tag !== `v${version}`) {
+      this.older.unshift(this.release());
+      this.archives.set(this.archiveName, { archive: this.archive, digest: this.digest });
+    }
+    this.notes = notes;
     const top = `meem-${version}-linux-x86_64`;
     const stage = fs.mkdtempSync(path.join(this.dir, "stage-"));
     fs.mkdirSync(path.join(stage, top));
@@ -43,19 +65,13 @@ export class FakeReleases {
 
   async start(): Promise<void> {
     this.server = http.createServer((req, res) => {
-      const base = this.url;
       this.requests.push(req.url ?? "");
       if (req.url === "/releases/latest") {
         res.setHeader("content-type", "application/json");
-        res.end(
-          JSON.stringify({
-            tag_name: this.tag,
-            assets: [
-              { name: this.archiveName, browser_download_url: `${base}/dl/${this.archiveName}`, size: this.archive.length },
-              { name: `${this.archiveName}.sha256`, browser_download_url: `${base}/dl/${this.archiveName}.sha256`, size: 100 },
-            ],
-          })
-        );
+        res.end(JSON.stringify(this.release()));
+      } else if (req.url === "/releases?per_page=100") {
+        res.setHeader("content-type", "application/json");
+        res.end(JSON.stringify([this.release(), ...this.older]));
       } else if (req.url === `/dl/${this.archiveName}`) {
         res.setHeader("content-length", String(this.archive.length));
         const send = () => {
@@ -69,8 +85,10 @@ export class FakeReleases {
       } else if (req.url === `/dl/${this.archiveName}.sha256`) {
         res.end(`${this.digest}  ${this.archiveName}\n`);
       } else {
-        res.statusCode = 404;
-        res.end();
+        const name = (req.url ?? "").replace(/^\/dl\//, "");
+        const old = this.archives.get(name.replace(/\.sha256$/, ""));
+        res.statusCode = old ? 200 : 404;
+        res.end(old && (name.endsWith(".sha256") ? `${old.digest}  ${name}\n` : old.archive));
       }
     });
     await new Promise<void>((r) => this.server.listen(0, "127.0.0.1", r));

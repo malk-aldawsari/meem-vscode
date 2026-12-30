@@ -129,7 +129,19 @@ describe("extension", function () {
     fs.rmSync(fake.logFile, { force: true });
     const oldDir = api.compilers.installed()!.dir;
     fake.build("0.20.0");
-    await vscode.commands.executeCommand("meem.installCompiler");
+    // It changes the language, so the command asks first.
+    const { showInformationMessage } = vscode.window;
+    let asked = "";
+    (vscode.window as any).showInformationMessage = async (text: string, ...items: string[]) => {
+      asked ||= text;
+      return items.includes("Update") ? "Update" : undefined;
+    };
+    try {
+      await vscode.commands.executeCommand("meem.installCompiler");
+    } finally {
+      vscode.window.showInformationMessage = showInformationMessage;
+    }
+    assert.match(asked, /^Meem 0\.20\.0 changes the language/);
     assert.strictEqual(api.compilers.installed()?.version, "0.20.0");
     assert.ok(fs.existsSync(oldDir), "a command sent just before may still start the older version");
     await api.compilers.sweep(Date.now() + 60 * 60 * 1000);

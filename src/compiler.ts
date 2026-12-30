@@ -2,7 +2,8 @@ import * as vscode from "vscode";
 import * as fs from "fs";
 import * as path from "path";
 import { execFile } from "child_process";
-import { isSupportedPlatform, parseVersion, pickAssets, Version } from "./commandLine";
+import { plan, Plan, Published } from "./breaking";
+import { compareVersions, isSupportedPlatform, parseVersion, pickAssets, Version } from "./commandLine";
 import { BusyError, exclusively, freshFolder, sweep } from "./compilerFiles";
 import { Asset, downloadVerified, get, Release } from "./download";
 
@@ -18,11 +19,12 @@ export interface Compiler {
   version?: Version;
 }
 
-export interface LatestRelease {
-  version: Version;
+export interface CompilerRelease extends Published {
   archive: Asset;
   checksum: Asset;
 }
+
+const LOOKING_UP = "Looking up the latest compiler release…";
 
 type Progress = vscode.Progress<{ message?: string; increment?: number }>;
 
@@ -268,16 +270,17 @@ export class CompilerManager {
     return this.install();
   }
 
-  install(): Promise<Compiler | undefined> {
+  /** Installs `release`, or the latest one, and shows how it goes. */
+  install(release?: CompilerRelease): Promise<Compiler | undefined> {
     if (!this.installing) {
-      this.installing = this.doInstall().finally(() => {
+      this.installing = this.doInstall(release).finally(() => {
         this.installing = undefined;
       });
     }
     return this.installing;
   }
 
-  private async doInstall(): Promise<Compiler | undefined> {
+  private async doInstall(given?: CompilerRelease): Promise<Compiler | undefined> {
     if (!isSupportedPlatform()) {
       vscode.window.showErrorMessage(UNSUPPORTED_MESSAGE);
       return undefined;
@@ -287,31 +290,75 @@ export class CompilerManager {
         { location: vscode.ProgressLocation.Notification, title: "Meem", cancellable: true },
         async (progress, token) => {
           await this.updatingNow?.catch(() => undefined); // its failure is quiet; this one's is not
-          progress.report({ message: "Looking up the latest compiler release…" });
-          const release = await this.latest(token);
+          progress.report({ message: LOOKING_UP });
+          const release = given ?? (await this.latest(token));
           const { version } = release;
           const installed = await this.place(release, progress, token);
           vscode.window.showInformationMessage(
-            installed ? `Meem ${version.raw} is installed.` : `Meem ${version.raw} is already installed and is the latest release.`
+            installed ? `Meem ${version.raw} is installed.` : `Meem ${version.raw} is already installed${given ? "" : " and is the latest release"}.`
           );
           return { path: this.installed()!.executable, source: "installed", version } as const;
         }
       );
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      this.log.appendLine(`install failed: ${message}`);
-      if (err instanceof BusyError) {
-        vscode.window.showInformationMessage("Another window is installing the Meem compiler. It will be used here too.");
-      } else if (!(err instanceof vscode.CancellationError) && (err as Error)?.name !== "AbortError") {
-        vscode.window.showErrorMessage(`Installing the Meem compiler failed: ${message}`);
-      }
+      this.sayFailed(err);
       return undefined;
     }
   }
 
+  private sayFailed(err: unknown): void {
+    const message = err instanceof Error ? err.message : String(err);
+    this.log.appendLine(`install failed: ${message}`);
+    if (err instanceof BusyError) {
+      vscode.window.showInformationMessage("Another window is installing the Meem compiler. It will be used here too.");
+    } else if (!(err instanceof vscode.CancellationError) && (err as Error)?.name !== "AbortError") {
+      vscode.window.showErrorMessage(`Installing the Meem compiler failed: ${message}`);
+    }
+  }
+
+  /** The latest release and the way to it from `current`, for a user who waits; undefined, and it is said, when that fails. */
+  async lookUp(current: Version): Promise<{ latest: CompilerRelease; plan: Plan<CompilerRelease> } | undefined> {
+    try {
+      return await vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Notification, title: "Meem", cancellable: true },
+        async (progress, token) => {
+          progress.report({ message: LOOKING_UP });
+          const latest = await this.latest(token);
+          return { latest, plan: await this.plan(current, latest, token) };
+        }
+      );
+    } catch (err) {
+      this.sayFailed(err);
+      return undefined;
+    }
+  }
+
+  /** Reads the releases between `current` and `latest`: any of them may break programs, not only the last. */
+  async plan(current: Version, latest: CompilerRelease, token: vscode.CancellationToken): Promise<Plan<CompilerRelease>> {
+    if (compareVersions(latest.version, current) <= 0) {
+      return {};
+    }
+    const url = releasesApi().replace(/\/latest$/, "?per_page=100");
+    const others: CompilerRelease[] = [];
+    for (const release of (await (await get(url, token)).json()) as Release[]) {
+      if (release.draft || release.prerelease) {
+        continue;
+      }
+      try {
+        others.push(this.read(release));
+      } catch (err) {
+        this.log.appendLine(`left out: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+    return plan(current, latest, others);
+  }
+
   /** What the latest release holds for this machine. */
-  async latest(token: vscode.CancellationToken): Promise<LatestRelease> {
-    const release = (await (await get(releasesApi(), token)).json()) as Release;
+  async latest(token: vscode.CancellationToken): Promise<CompilerRelease> {
+    return this.read((await (await get(releasesApi(), token)).json()) as Release);
+  }
+
+  private read(release: Release): CompilerRelease {
     const { archive, checksum } = pickAssets(release.assets || []);
     if (!archive || !checksum) {
       throw new Error(`release ${release.tag_name} has no linux-x86_64 archive with a .sha256 file`);
@@ -320,11 +367,11 @@ export class CompilerManager {
     if (!version) {
       throw new Error(`cannot read a version from release ${release.tag_name}`);
     }
-    return { version, archive, checksum };
+    return { version, notes: release.body ?? "", archive, checksum };
   }
 
   /** Installs a release with no message at all; throws when it cannot. False: it is there already. */
-  async update(release: LatestRelease): Promise<boolean> {
+  async update(release: CompilerRelease): Promise<boolean> {
     if (this.installing) {
       return false; // the user is at it
     }
@@ -343,7 +390,7 @@ export class CompilerManager {
    * Downloads, verifies and tries a release beside the installed one, and only then makes it
    * the one to use. False when it is installed already.
    */
-  private place(release: LatestRelease, progress: Progress, token: vscode.CancellationToken): Promise<boolean> {
+  private place(release: CompilerRelease, progress: Progress, token: vscode.CancellationToken): Promise<boolean> {
     const { version, archive, checksum } = release;
     return exclusively(this.root, async () => {
       if (this.installed()?.version === version.raw) {

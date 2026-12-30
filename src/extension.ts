@@ -56,7 +56,7 @@ export function activate(context: vscode.ExtensionContext): MeemApi {
   const language = new LanguageService(context, compilers, log);
   const updater = new SelfUpdater(context, log);
   const compilerUpdater = new CompilerUpdater(compilers, log);
-  const status = new CompilerStatus(compilers);
+  const status = new CompilerStatus(compilers, compilerUpdater);
   const migration = new MigrationNotice(context.globalState);
   let last: string | undefined;
 
@@ -97,7 +97,7 @@ export function activate(context: vscode.ExtensionContext): MeemApi {
     }),
     vscode.commands.registerCommand("meem.run", (uri?: vscode.Uri) => send(uri, "run")),
     vscode.commands.registerCommand("meem.build", (uri?: vscode.Uri) => send(uri, "build")),
-    vscode.commands.registerCommand("meem.installCompiler", () => compilers.installCommand()),
+    vscode.commands.registerCommand("meem.installCompiler", () => compilerUpdater.command()),
     vscode.commands.registerCommand("meem.showCompilerVersion", async () => {
       const compiler = await compilers.resolve();
       if (!compiler) {

@@ -37,7 +37,7 @@ A copy installed this way looks for a newer release on GitHub once a day at most
 
 - **Build** (the ▶ menu, or **Meem: Build Executable**): `meem build file.me`, a standalone executable beside the source.
 - **Compiler installation**: on first use, when no compiler is found, the extension downloads the latest official release from [GitHub](https://github.com/Malk-Aldawsari/meem-compiler/releases), verifies its SHA-256 checksum, and unpacks it into the extension's private storage. Nothing is installed system-wide. **Meem: Install/Update Compiler** fetches a newer release at any time.
-- **Compiler updates**: when the editor starts, and once a day at most, the extension looks for a newer compiler release and installs it by itself, then says **Meem updated to X** with a **What's new** button. The new version is verified (SHA-256) and tried before it is used, and the old one stays until then and for as long as a program runs with it. Without a network, or when anything fails, the old one goes on. Turn this off with `meem.autoUpdateCompiler`. A compiler of your own, from `meem.path` or your `PATH`, is never changed: you are told once for each release that it is older.
+- **Compiler updates**: when the editor starts, and once a day at most, the extension looks for a newer compiler release and installs it by itself when it breaks no programs, then says **Meem updated to X** with a **What's new** button. Before a release that changes the language it asks, once: **Update** or **Not now**, with a link to the migration guide. After **Not now** your compiler goes on working, still gets the releases that break nothing, and an arrow beside its version in the status bar is there for when you are ready. The new version is verified (SHA-256) and tried before it is used, and the old one stays until then and for as long as a program runs with it. Without a network, or when anything fails, the old one goes on. Turn this off with `meem.autoUpdateCompiler`. A compiler of your own, from `meem.path` or your `PATH`, is never changed: you are told once for each release that it is older.
 - **The compiler's version** is in the status bar while a `.me` file is in front; a click runs **Meem: Install/Update Compiler**.
 
 ![Building a standalone executable](images/screenshot-build.png)
@@ -53,7 +53,7 @@ The Meem compiler runs on **Linux x86_64** only for now. On other systems the ex
 | `meem.path` | empty | Path to a `meem` compiler you installed yourself. It takes precedence over everything else. |
 | `meem.checkOnSave` | `true` | Check a file with the compiler when it is opened or saved. |
 | `meem.checkForUpdates` | `true` | Look for a newer release of the extension once a day, when it was installed from a `.vsix` file. |
-| `meem.autoUpdateCompiler` | `true` | Install a newer compiler release by itself, once a day at most, when the extension installed the compiler. |
+| `meem.autoUpdateCompiler` | `true` | Look for a newer compiler release once a day at most, when the extension installed the compiler: install it by itself, or ask first when it changes the language. |
 | `meem.autoInstall` | `true` | On first use, download the latest release when no compiler is found. |
 
 The compiler is looked up in this order: `meem.path`, then the one the extension installed, then `meem` on your `PATH`.
