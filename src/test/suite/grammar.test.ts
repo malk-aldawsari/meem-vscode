@@ -20,6 +20,10 @@ const SAMPLE = [
   "        print(len(name), true)",
   "    else:",
   "    loop i in range(0, 3):",
+  "    marks = dynlist(17)",
+  "    ages dynmap[str, i64] = dynmap()",
+  "    swap(&marks, 0, not_first)",
+  "    if not ready:",
   "        عدد = 3",
 ].join("\n");
 
@@ -50,6 +54,10 @@ describe("grammar (generated from meem --list-keywords --json)", () => {
   expect("i64", "storage.type.primitive.meem");
   expect("f64", "storage.type.primitive.meem");
   expect("str", "storage.type.primitive.meem");
+  expect("dynlist", "storage.type.primitive.meem");
+  expect("dynmap", "storage.type.primitive.meem");
+  expect("not", "keyword.operator.logical.meem");
+  expect("swap", "support.function.builtin.meem");
   expect("nil", "constant.language.meem");
   expect("true", "constant.language.meem");
   expect("print", "support.function.builtin.meem");
@@ -76,6 +84,11 @@ describe("grammar (generated from meem --list-keywords --json)", () => {
       const [line] = await tokenize(`${word} x`);
       assert.ok(line.every((t) => t.scopes.length === 1), JSON.stringify(line));
     }
+  });
+
+  it("the '!' removed in 0.22 is not an operator, and '!=' is", async () => {
+    const [line] = await tokenize("!a != b");
+    assert.deepStrictEqual(line.map((t) => [t.text, t.scopes.length > 1]).filter(([, scoped]) => scoped), [["!=", true]]);
   });
 
   it("a keyword inside a longer name is not highlighted", async () => {

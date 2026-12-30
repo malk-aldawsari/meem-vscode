@@ -38,7 +38,7 @@ func area(s Shape) f64:
 
 func main():
     x = 1
-    here l.Point = l.Point(x = x, y = twice(x))
+    here l.Point = l.Point(x = x, y = l.twice(x))
     err = l.far(here)
     if err != nil:
         print("x is too far")
@@ -144,7 +144,7 @@ func main():
   it("renames a variable, and not the field, the text or the other function's name", async () => {
     const out = await rename("x = 1", "count");
     assert.deepStrictEqual(Object.keys(out), ["main.me"]);
-    assert.ok(out["main.me"].includes("l.Point(x = count, y = twice(count))"));
+    assert.ok(out["main.me"].includes("l.Point(x = count, y = l.twice(count))"));
     assert.ok(out["main.me"].includes('"x is too far"'));
     assert.ok(out["main.me"].includes("print(here.x, count,"));
   });
@@ -154,7 +154,7 @@ func main():
     assert.deepStrictEqual(Object.keys(out).sort(), ["deep.me", "lib.me", "main.me"]);
     assert.ok(out["deep.me"].includes("print(k.double(3))"));
     assert.ok(out["lib.me"].includes("func double(x i64)"));
-    assert.ok(out["main.me"].includes("y = double(x)") && out["main.me"].includes("l.double(2)"));
+    assert.ok(out["main.me"].includes("y = l.double(x)") && out["main.me"].includes("l.double(2)"));
     assert.strictEqual(fs.readFileSync(path.join(dir, "other.me"), "utf8"), OTHER);
   });
 

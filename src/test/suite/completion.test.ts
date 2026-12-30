@@ -1,6 +1,7 @@
 import * as assert from "assert";
 import * as path from "path";
 import * as vscode from "vscode";
+import { alwaysQualified } from "../../language/info";
 import { COMPILER, activate, at, closeAll, open, project, useCompiler } from "../helpers";
 
 const SHAPES = `/// A point on the plane.
@@ -70,6 +71,8 @@ for (const compiler of COMPILER ? [COMPILER, undefined] : [undefined]) {
     let dir: string;
     let n = 0;
 
+    const qualified = async () => alwaysQualified((await activate()).language.project.info);
+
     /** Completes at the end of `line`, put as the last line of main(). */
     const complete = async (line: string, source = MAIN) => {
       const file = path.join(dir, `main${n++}.me`);
@@ -107,8 +110,18 @@ for (const compiler of COMPILER ? [COMPILER, undefined] : [undefined]) {
       for (const name of ["loop", "if", "return", "func", "struct", "i64", "str", "list", "print", "len", "true", "nil"]) {
         assert.ok(all.has(name), name);
       }
-      for (const name of ["here", "points", "text", "err", "key", "helper", "main", "shapes", "fs", "m", "util", "move", "twice", "LIMIT"]) {
+      for (const name of ["here", "points", "text", "err", "key", "helper", "main", "shapes", "fs", "m", "util"]) {
         assert.ok(all.has(name), name);
+      }
+      // From 0.22 on they are written with their module.
+      for (const [module, name] of [["shapes", "move"], ["util", "twice"], ["shapes", "LIMIT"], ["m", "sqrt"]]) {
+        assert.strictEqual(all.has(`${module}.${name}`), await qualified(), `${module}.${name}`);
+        assert.strictEqual(all.has(name), !(await qualified()), name);
+      }
+      if (await qualified()) {
+        for (const name of ["dynlist", "dynmap", "not", "char", "swap", "sorted"]) {
+          assert.ok(all.has(name), name);
+        }
       }
       for (const name of ["total", "count", "radius", "hidden", "for", "while", "void"]) {
         assert.ok(!all.has(name), `${name} is not usable here`);
@@ -128,7 +141,14 @@ for (const compiler of COMPILER ? [COMPILER, undefined] : [undefined]) {
     it("functions that take the value first, as value.fn()", async () => {
       assert.ok((await complete("here.")).has("move"));
       const list = await complete("points.");
-      assert.ok(list.has("append") && list.has("sort") && !list.has("upper"), [...list.keys()].join());
+      assert.ok(list.has("len") && !list.has("upper"), [...list.keys()].join());
+      assert.strictEqual(list.has("append"), !(await qualified()), "a list never changes from 0.22 on");
+      if (await qualified()) {
+        const grows = await complete("dynlist(1, 2).");
+        assert.ok(grows.has("append") && grows.has("sort") && grows.has("sorted") && grows.has("len"), [...grows.keys()].join());
+        assert.ok(!grows.has("swap"), "swap(&q, i, j) is not written so");
+        assert.ok((await complete("dynmap(\"a\": here)[\"a\"].")).has("x"));
+      }
       const text = await complete("text.");
       assert.ok(text.has("upper") && text.has("trim") && !text.has("append"), [...text.keys()].join());
     });

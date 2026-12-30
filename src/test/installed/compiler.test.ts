@@ -25,7 +25,7 @@ describe("the compiler's update at the start of the editor, from GitHub", functi
     const gate = path.join(workspace, "gate");
     const started = path.join(workspace, "started");
     const loops = oldVersion.minor >= 20; // and `func main`
-    const lines = [`_ = fs.write_file("${started}", "1")`, `${loops ? "loop" : "while"} !fs.file_exists("${gate}"):`, "    os.sleep(100)", `print("went on")`];
+    const lines = [`_ = fs.write_file("${started}", "1")`, `${loops ? "loop" : "while"} ${oldVersion.minor >= 22 ? "not " : "!"}fs.file_exists("${gate}"):`, "    os.sleep(100)", `print("went on")`];
     fs.writeFileSync(slow, `import fs\nimport os\n\n${loops ? "func main():\n" : ""}${lines.map((l) => `${loops ? "    " : ""}${l}\n`).join("")}`);
     const program = spawn(old.executable, loops ? ["run", slow] : [slow], { stdio: "pipe" });
     let out = "";
@@ -36,7 +36,7 @@ describe("the compiler's update at the start of the editor, from GitHub", functi
     assert.strictEqual(program.exitCode, null, out);
 
     const file = path.join(workspace, "hello.me");
-    fs.writeFileSync(file, 'func main():\n    danger:\n        p = new(41)\n        closure free(p)\n        print("hello ", deref(p) + 1)\n');
+    fs.writeFileSync(file, 'func main():\n    q = dynlist(41)\n    append(q, 1)\n    print("hello", q[0] + q[1])\n');
     await open(file);
     const api = await activate();
     const updated = await until("the update", () => (state().version !== old.version ? state() : undefined), 240000);

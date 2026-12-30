@@ -58,7 +58,8 @@ const controlWords = byKind((k) => ["control", "loop", "jump"].includes(k.kind) 
 const definitionWords = byKind((k) => k.kind === "definition");
 const declarationWords = byKind((k) => k.kind === "declaration" && !importWords.includes(k.word));
 const logicWords = byKind((k) => k.kind === "logic");
-const operatorWords = (lang.operators || []).map((o) => o.symbol).filter((s) => /^\p{L}/u.test(s));
+const symbols = (lang.operators || []).map((o) => o.symbol);
+const operatorWords = symbols.filter((s) => /^\p{L}/u.test(s));
 for (const c of lang.compound_keywords || []) {
   for (const w of String(c.words || "").split(/\s+/).filter(Boolean)) controlWords.push(w);
 }
@@ -194,7 +195,7 @@ const grammar = {
         { name: "keyword.operator.comparison.meem", match: "==|!=|<=|>=|<(?!<)|>(?!>)" },
         { name: "keyword.operator.bitwise.meem", match: "<<|>>|&|\\||\\^|~" },
         { name: "keyword.operator.arithmetic.meem", match: "\\+|-|\\*|/|%" },
-        { name: "keyword.operator.logical.meem", match: "!" },
+        ...(symbols.includes("!") ? [{ name: "keyword.operator.logical.meem", match: "!" }] : []),
         { name: "keyword.operator.assignment.meem", match: "=" },
         { name: "keyword.operator.optional.meem", match: "\\?" },
       ],

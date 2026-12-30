@@ -20,6 +20,8 @@ const PROGRAMS: Record<string, string> = {
   "If error": 'func main():\n    value, err = parse("1", i64)\n    HERE\n    print(value)\n',
   "Call that may fail": "func main():\n    HERE\n    print(value)\n",
   Struct: "HERE\n\nfunc main():\n    print(Name(1))\n",
+  "List that changes": "func main():\n    HERE\n    print(items)\n",
+  "Map that changes": "func main():\n    HERE\n    print(table)\n",
   Danger: "func main():\n    HERE\n",
   Match: "func main():\n    value = 1\n    HERE\n",
 };
@@ -52,8 +54,10 @@ describe("snippets", function () {
       await editor.insertSnippet(new vscode.SnippetString(snippets[name].body.join("\n")), where);
       assert.ok(!editor.document.getText().includes("HERE"));
       await editor.document.save();
-      if (!COMPILER) {
-        this.skip();
+      const { language } = await activate();
+      await language.ready;
+      if (!COMPILER || (name.endsWith("that changes") && !language.project.builtin("swap"))) {
+        this.skip(); // dynlist and dynmap came with 0.22
       }
       const result = await runCheck(COMPILER, file);
       assert.deepStrictEqual(result.diagnostics.map((d) => d.message), [], editor.document.getText());
@@ -67,7 +71,9 @@ describe("snippets", function () {
       ["loop", "loop item in items:\n    "],
       ["iferr", "if err != nil:\n    "],
       ["struct", "struct Name:\n    field i64"],
-      ["danger", "danger:\n    p = new(0)\n    closure free(p)\n    "],
+      ["dynlist", "items = dynlist[str]()\nappend(items, \"one\")"],
+      ["dynmap", "table = dynmap[str, i64]()\ntable[\"one\"] = 1"],
+      ["danger", "danger:\n    memory = arena(default)\n    closure reset(memory)\n    "],
       ["match", "match value:\n    case 1:\n        "],
     ]) {
       await replaceAll(editor, prefix);

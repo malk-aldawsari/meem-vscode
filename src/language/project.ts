@@ -2,7 +2,7 @@
 import * as path from "path";
 import { Binding, bind } from "./binder";
 import { FileDecls, ImportDecl, parseFile, Sym } from "./declarations";
-import { Builtin, LanguageInfo, stubSource } from "./info";
+import { alwaysQualified, Builtin, LanguageInfo, stubSource } from "./info";
 import { NameType, Type } from "./types";
 
 export interface Host {
@@ -174,14 +174,19 @@ export class Project {
     };
   }
 
-  /** A top-level name as a file sees it: its own, then what it imports directly. */
+  /** A top-level name that a file can write as it is: its own, and before 0.22 what it imports directly. */
   top(file: string, name: string): Sym | undefined {
-    const decls = this.decls(file);
-    const own = decls?.symbols.find((s) => s.name === name && s.kind !== "error");
-    if (own) {
-      return own;
-    }
-    for (const i of decls?.imports ?? []) {
+    const own = this.decls(file)?.symbols.find((s) => s.name === name && s.kind !== "error");
+    return own ?? (alwaysQualified(this.info) ? undefined : this.importedTop(file, name));
+  }
+
+  /** What `name` is in `value.name()`: imported functions are called so without their module, too. */
+  method(file: string, name: string): Sym | undefined {
+    return this.top(file, name) ?? this.importedTop(file, name);
+  }
+
+  private importedTop(file: string, name: string): Sym | undefined {
+    for (const i of this.decls(file)?.imports ?? []) {
       const target = this.importedFile(file, i);
       const found = target && this.exports(target).find((s) => s.name === name);
       if (found) {

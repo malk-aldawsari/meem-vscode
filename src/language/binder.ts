@@ -5,7 +5,7 @@ import { Body, Cursor, FileDecls, parseType, Sym, typeFrom } from "./declaration
 import type { BuiltinSignature } from "./info";
 import { Line, Token } from "./lexer";
 import type { Project } from "./project";
-import { BOOL, CHAR, ERROR, F64, I64, isVoid, named, NameType, show, STR, strip, substitute, Type, unify } from "./types";
+import { BOOL, CHAR, ERROR, F64, I64, isVoid, named, NameType, show, STR, strip, substitute, Type, unify, fits } from "./types";
 
 export interface Value {
   type?: Type;
@@ -45,6 +45,7 @@ const OPERATOR_WORDS = new Set(["and", "or", "in", "from", "with", "as"]);
 const LEVELS: string[][] = [
   ["or"],
   ["and"],
+  ["not"], // before its operand: `not a == b` is `not (a == b)`
   ["==", "!=", "<", ">", "<=", ">="],
   ["|"],
   ["^"],
@@ -314,7 +315,7 @@ class Binder {
     if (t?.k !== "name") {
       return undefined;
     }
-    return t.name === "str" ? CHAR : ["list", "array", "slice", "map", "range"].includes(t.name) ? t.args[0] : undefined;
+    return t.name === "str" ? CHAR : ["list", "dynlist", "array", "slice", "map", "dynmap", "range"].includes(t.name) ? t.args[0] : undefined;
   }
 
   private casePattern(c: Cursor, line: Line, lines: Line[], index: number): void {
@@ -384,7 +385,8 @@ class Binder {
       return;
     }
     // x i64 = 1     x (q i64, r i64) = f()
-    const tuple = c.isName() && c.is("(", 1) && c.isName(2) && (c.isName(3) || (c.is("(", 3) && c.isName(4) && c.isName(5)));
+    // x (i64, str) = f()
+    const tuple = c.isName() && c.is("(", 1) && ((c.isName(2) && !c.is("not", 2) && (c.isName(3) || (c.is("(", 3) && c.isName(4) && c.isName(5)))) || this.typedAhead(c));
     const first = c.peek();
     if (first?.kind === "ident" && first.text !== "unchecked" && ((tuple && !OPERATOR_WORDS.has(c.peek(3)!.text)) || (c.isName(1) && !OPERATOR_WORDS.has(c.peek(1)!.text)))) {
       c.next();
@@ -401,6 +403,13 @@ class Binder {
       c.next();
       this.expression(c);
     }
+  }
+
+  /** Whether what follows the name is a type and then `=`. */
+  private typedAhead(c: Cursor): boolean {
+    const ahead = new Cursor(c.tokens);
+    ahead.i = c.i + 1;
+    return !!parseType(ahead, "") && ahead.is("=");
   }
 
   /** After the name: `[type] = value`. */
@@ -431,11 +440,16 @@ class Binder {
     if (level === LEVELS.length) {
       return first ?? this.unary(c);
     }
+    if (LEVELS[level][0] === "not" && !first && c.is("not") && !this.local("not")) {
+      c.next();
+      this.binary(c, level);
+      return { type: BOOL };
+    }
     let left = this.binary(c, level + 1, first);
     while (LEVELS[level].some((op) => c.is(op))) {
       c.next();
       const right = this.binary(c, level + 1);
-      left = { type: level <= 2 ? BOOL : left.type ?? right.type };
+      left = { type: level <= 3 ? BOOL : left.type ?? right.type };
     }
     return left;
   }
@@ -568,6 +582,9 @@ class Binder {
       if (constant) {
         return { type: named(constant.type) };
       }
+      if ((t.text === "dynlist" || t.text === "dynmap") && (c.is("(") || c.is("["))) {
+        return this.dynamic(c, t.text);
+      }
       const keyword = this.project.info.keywords.some((k) => k.word === t.text && !k.contextual);
       if (!keyword && !this.isTypeWord(t.text)) {
         this.unresolved(t.text, t);
@@ -579,8 +596,34 @@ class Binder {
     return v;
   }
 
-  private callable(name: string): Sym | undefined {
-    const top = this.project.top(this.decls.path, name);
+  /** After `dynlist` or `dynmap`: `(1, 2)`, `("a": 1)`, or `[str]()`. */
+  private dynamic(c: Cursor, name: string): Value {
+    const args: Type[] = [];
+    if (c.take("[")) {
+      for (let t = parseType(c, this.decls.path); t; t = c.take(",") && parseType(c, this.decls.path)) {
+        this.useType(t);
+        args.push(t);
+      }
+      c.take("]");
+    }
+    if (c.take("(")) {
+      while (!c.done && !c.is(")")) {
+        const before = c.i;
+        const given = [this.expression(c).type, ...(c.take(":") ? [this.expression(c).type] : [])];
+        if (!args.length && given.every((t) => t)) {
+          args.push(...(given as Type[]));
+        }
+        if (!c.take(",") || c.i === before) {
+          break;
+        }
+      }
+      c.take(")");
+    }
+    return { type: args.length === (name === "dynmap" ? 2 : 1) ? named(name, args) : undefined };
+  }
+
+  private callable(name: string, method = false): Sym | undefined {
+    const top = this.project[method ? "method" : "top"](this.decls.path, name);
     return top?.kind === "function" ? top : this.project.builtin(name);
   }
 
@@ -675,7 +718,7 @@ class Binder {
         return { type: found.type };
       }
       // `q.sort()` is `sort(q)`.
-      const f = called ? this.callable(name.text) : undefined;
+      const f = called ? this.callable(name.text, true) : undefined;
       if (f) {
         this.ref(name, f);
         return { sym: f, receiver: v };
@@ -704,15 +747,19 @@ class Binder {
       return { ...v, typeArgs: args };
     }
     c.next();
+    const place = c.peek();
     if (!c.is("]")) {
       this.expression(c);
     }
     c.take("]");
     const t = strip(v.type);
+    if (t?.k === "tuple") {
+      return { type: place?.kind === "number" ? t.items[Number(place.text)] : undefined };
+    }
     if (t?.k !== "name") {
       return {};
     }
-    return { type: t.name === "str" ? CHAR : t.name === "map" ? t.args[1] : ["list", "array", "slice", "pointer"].includes(t.name) ? t.args[0] : undefined };
+    return { type: t.name === "str" ? CHAR : fits("map", t.name) ? t.args[1] : ["list", "dynlist", "array", "slice", "pointer"].includes(t.name) ? t.args[0] : undefined };
   }
 
   private call(c: Cursor, callee: Value): Value {
@@ -803,7 +850,7 @@ export function accepts(s: BuiltinSignature, args: (Type | undefined)[]): boolea
     if (!wanted || !actual || (wanted.k === "name" && generic.includes(wanted.name))) {
       return true;
     }
-    return wanted.k === actual.k && (wanted.k !== "name" || actual.k !== "name" || wanted.name === actual.name);
+    return wanted.k === actual.k && (wanted.k !== "name" || actual.k !== "name" || fits(wanted.name, actual.name));
   });
 }
 

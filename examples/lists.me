@@ -1,0 +1,34 @@
+/// A list written `[1, 2]` never changes; a `dynlist` does, and it has one owner. Memory is freed by itself.
+struct Player:
+    name str
+    marks dynlist[i64]
+
+/// Lent with `&`, so the caller sees the change.
+func add(player &Player, mark i64):
+    append(player.marks, mark)
+
+/// Two results, with no need to name them.
+func best(marks list[i64]) (i64, i64):
+    ordered = sorted(marks)
+    return (ordered[0], ordered[len(ordered) - 1])
+
+func main():
+    first = dynlist(17, 12)
+    mona = Player("Mona", copy(first)) // a copy: `first` stays here
+    add(&mona, 20)
+    swap(&first, 0, 1)
+    print(first, mona.marks)
+
+    low, high = best(mona.marks)
+    print(mona.name, "from", low, "to", high)
+    point = (3, "three") // a tuple with no names
+    print(point[0], point[1])
+
+    ages = dynmap("Ali": 30)
+    ages["Mona"] = 25
+    if not contains(ages, "Zack"):
+        print("ages:", ages)
+
+    letter = char(1605)
+    if letter != nil:
+        print("a letter from its number:", letter)

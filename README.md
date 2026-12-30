@@ -16,6 +16,8 @@ A copy installed this way looks for a newer release on GitHub once a day at most
 ## Features
 
 - **Errors as you save**: a file is checked by the compiler when it is opened or saved, and each error is underlined at its place with its message, its hint and its number (`E0138`). An error in an imported file is shown in that file.
+- **Quick fixes** (the light bulb, or `Ctrl+.`) where the compiler says what to write: `copy(a)` on the line where a list moved (`E0627`, `E0636`), and `dynlist` or `dynmap` where a list or a map that the program changes is made (`E0610`, `E0611`). Nothing is changed until you choose one.
+- **Older files**: a file in the syntax of an earlier Meem is never changed; a message offers the migration guide, once for each release that changed the language.
 - **Completion**: keywords, types and built-ins; the functions of the standard library after a dot (`fs.`, `math.`, ...); and the functions, variables, structs and their fields, enums and errors of the current file and the files it imports, saved or not.
 
   ![Completion after fs.](images/screenshot-completion.png)
@@ -27,7 +29,7 @@ A copy installed this way looks for a newer release on GitHub once a day at most
   ![A function's signature and documentation on hover](images/screenshot-hover.png)
 
 - **Go to definition** (`F12`), into imported files and the standard library too, and **rename** (`F2`) across the project. A rename is refused, with the reason, when a use of the name cannot be understood, when the new name is taken, or when the compiler finds that it would break the program.
-- **Snippets**: `main`, `func`, `loop` (over items, `loop range`, `loop while`), `iferr`, `valerr`, `struct`, `match` and `danger`.
+- **Snippets**: `main`, `func`, `loop` (over items, `loop range`, `loop while`), `iferr`, `valerr`, `struct`, `match`, `dynlist`, `dynmap` and `danger`.
 - **Syntax highlighting**, comment toggling, bracket matching, and indentation after a line that ends with `:`. The keyword lists are generated from the compiler itself (`meem --list-keywords --json`).
 - **Run** (▶ in the editor title bar, or `Ctrl+F5`): saves the file and runs it in the integrated terminal, from the file's own directory. The extension checks the installed compiler's version and uses the right command: `meem file.me` before 0.20, `meem run file.me` from 0.20 on.
 
@@ -99,7 +101,7 @@ Variables, given with `-e`:
 - `MEEM_TEST_GITHUB=1` (with `MEEM_TEST_PART=installed`): update an old copy from the latest release on GitHub.
 - `MEEM_TEST_UPGRADE_FROM=/path/meem-0.19.2-linux-x86_64` (with `MEEM_TEST_PART=installed`; several with `:`): start with this compiler installed, and update it from GitHub.
 - `MEEM_SCREENSHOT_DIR=/work/test-output`: also take the pictures in `images/`.
-- `MEEM_TEST_ONLY=rename`: only the test files whose name has this in it.
+- `MEEM_TEST_ONLY=rename`: only the test files whose name has this in it (several with `,`); `MEEM_TEST_GREP=E0627`: only the tests whose name has it.
 
 ## License
 

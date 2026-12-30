@@ -29,16 +29,16 @@ func report(path str) error?:
     text, err = fs.read_file(path)
     if err != nil:
         return err
-    print(text, " ", len(text))
+    print(text, len(text))
     return nil
 
 func main():
     start = shapes.Point(0.0, 0.0)
     goal = shapes.Point(3.0, 4.0)
-    print("distance: ", math.sqrt(shapes.distance(start, goal)))
+    print("distance:", math.sqrt(shapes.distance(start, goal)))
     err = report("notes.txt")
     if err != nil:
-        print("no notes: ", err)
+        print("no notes:", err)
 `;
 
 const HELLO = `import fs
@@ -51,10 +51,10 @@ func main():
     greetings = [Greeting("Hello", 1), Greeting("Welcome", 2)]
     loop g in greetings:
         loop i in range(0, g.times):
-            print(g.text, ", Meem!")
+            print(g.text + ", Meem!")
     err = fs.write_file("done.txt", "ok")
     if err != nil:
-        print("could not write: ", err)
+        print("could not write:", err)
 `;
 
 (shots && COMPILER ? describe : describe.skip)("screenshots", function () {

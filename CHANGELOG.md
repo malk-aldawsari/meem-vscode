@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0
+
+- Updated to Meem 0.22.0: `dynlist`, `dynmap`, `not`, `char`, `swap`, `sorted` and tuples with no names are highlighted, completed and understood; `!` and the `free_*` functions of `collections` are gone. What a module offers is completed with its name: `math.sqrt`.
+- **Quick fixes** where the compiler says what to write: `copy(a)` where a list moved (`E0627`, `E0636`), and `dynlist` or `dynmap` where a list or a map that changes is made (`E0610`, `E0611`). They are offered, never applied by themselves.
+- **Older files**: when a file is in the syntax of an earlier Meem, a message offers the [migration guide](https://github.com/Malk-Aldawsari/meem-compiler/blob/v0.22.0/docs/handbook/migration/0.21-to-0.22.md), once for each release that changed the language. The file is not touched.
+- New snippets `dynlist` and `dynmap`. The snippets and examples are in the syntax of 0.22, with no `free`.
+
 ## 0.5.0
 
 - **The compiler updates itself**: when the editor starts, and once a day at most, a newer release is downloaded, verified (SHA-256), tried, and then used, without a question. A message says **Meem updated to X**, with a **What's new** button. The old version stays until the new one works, and while a program runs with it; when anything fails, it simply goes on. Off with the new setting `meem.autoUpdateCompiler`. A compiler from `meem.path` or `PATH` is never changed; you are told once for each release that it is older.

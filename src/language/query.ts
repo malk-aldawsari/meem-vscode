@@ -3,10 +3,10 @@
 import { Answer, ListedSymbol, Place } from "./answer";
 import { accepts, fieldsOf, parameterOf, Ref, Value } from "./binder";
 import { Param, Sym } from "./declarations";
-import type { BuiltinSignature } from "./info";
+import { alwaysQualified, BuiltinSignature } from "./info";
 import { insideOpaque, Line, rowOf, Token } from "./lexer";
 import { Project } from "./project";
-import { show, strip, Type } from "./types";
+import { fits, show, strip, Type } from "./types";
 
 export type ItemKind = Sym["kind"] | "keyword" | "type";
 
@@ -152,11 +152,11 @@ function callableOn(project: Project, file: string, type: Type): Item[] {
     return (
       first?.k === "name" &&
       (s.typeParams?.includes(first.name) ||
-        (first.name === type.name && (type.file ? project.typeSymbol(first) === project.typeSymbol(type) : !project.typeSymbol(first))))
+        (fits(first.name, type.name) && (type.file ? project.typeSymbol(first) === project.typeSymbol(type) : !project.typeSymbol(first))))
     );
   });
   const builtins = project.info.builtins.filter((f) =>
-    f.signatures.some((s) => s.params[0]?.kind === "value" && /^\w+/.exec(s.params[0].type)?.[0] === type.name)
+    f.signatures.some((s) => s.params[0]?.kind === "value" && !s.params[0].ref && fits(/^\w+/.exec(s.params[0].type)?.[0] ?? "", type.name))
   );
   return [...own.map((s) => item(s, 1)), ...builtins.map((f) => item(project.builtin(f.name)!, 2))];
 }
@@ -186,7 +186,7 @@ function item(sym: Sym, rank: number): Item {
   return { label: sym.name, kind: sym.kind, detail, doc: docText(sym), rank, call };
 }
 
-/** Top-level names a file can use without a qualifier. */
+/** Its own top-level names, and those of the modules it imports. */
 function visible(project: Project, file: string): Sym[] {
   const decls = project.decls(file);
   const out = new Map<string, Sym>();
@@ -229,9 +229,17 @@ function names(project: Project, file: string, offset: number): Item[] {
     add({ label: i.name, kind: "module", rank: 1 });
   }
   const own = new Set(b.decls.symbols);
-  for (const s of visible(project, file)) {
-    if (s.end !== offset || s.file !== file) {
+  const qualified = alwaysQualified(project.info);
+  for (const s of qualified ? own : visible(project, file)) {
+    if (s.kind !== "error" && (s.end !== offset || s.file !== file)) {
       add(item(s, own.has(s) ? 1 : 3));
+    }
+  }
+  for (const i of qualified ? imports : []) {
+    const target = project.importedFile(file, i);
+    for (const s of target ? project.exports(target) : []) {
+      const found = item(s, 3);
+      add({ ...found, label: `${i.name}.${found.label}` });
     }
   }
   for (const k of project.info.constants) {
@@ -485,7 +493,7 @@ export function hover(project: Project, file: string, offset: number, answer?: A
   }
   const { info } = project;
   const word =
-    info.types.find((w) => w.word === t.text) ?? info.constants.find((w) => w.word === t.text) ?? info.keywords.find((w) => w.word === t.text);
+    info.types.find((w) => w.word === t.text && w.description) ?? info.constants.find((w) => w.word === t.text) ?? info.keywords.find((w) => w.word === t.text);
   return word && { code: word.word, doc: word.description, start: t.start, end: t.end };
 }
 

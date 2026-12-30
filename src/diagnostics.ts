@@ -3,6 +3,9 @@ import { CompilerManager } from "./compiler";
 import { LanguageService, realPath } from "./service";
 import { CheckDiagnostic, CheckResult, dropNoMainForLibrary, isLibrary, Limiter, runCheck } from "./check";
 import { utf16Offset } from "./language/answer";
+import { fixesFor, writtenBefore } from "./language/fixes";
+import { MigrationNotice } from "./migration";
+import { offer } from "./quickFixes";
 
 interface Checked {
   /** Files that were part of the last program that loaded (real paths). */
@@ -19,7 +22,7 @@ export class Checker implements vscode.Disposable {
   // Many files may be open at once, and each check is a process of its own.
   private readonly limiter = new Limiter(2);
 
-  constructor(private readonly compilers: CompilerManager, private readonly language: LanguageService, private readonly log: vscode.OutputChannel) {
+  constructor(private readonly compilers: CompilerManager, private readonly language: LanguageService, private readonly migration: MigrationNotice, private readonly log: vscode.OutputChannel) {
     this.disposables.push(
       this.collection,
       vscode.workspace.onDidOpenTextDocument((d) => void this.check(d)),
@@ -127,12 +130,27 @@ export class Checker implements vscode.Disposable {
     };
 
     const byUri = new Map<string, vscode.Diagnostic[]>();
+    let older = Infinity;
     for (const d of dropNoMainForLibrary(result.diagnostics, doc.getText())) {
       const file = d.path ?? main;
       const key = uriOf(file).toString();
       const list = byUri.get(key) ?? [];
-      list.push(this.diagnostic(d, file, lineOf, uriOf));
+      const shown = this.diagnostic(d, file, lineOf, uriOf);
+      list.push(shown);
       byUri.set(key, list);
+      // The project knows an open file by the path the editor has for it.
+      const { project } = this.language;
+      const known = open.get(realPath(file))?.fileName ?? file;
+      // One that was edited during the check is not what was checked.
+      const fixes = open.get(realPath(file))?.isDirty ? [] : fixesFor(project, known, d);
+      offer(shown, fixes, project.decls(known)?.lexed.text ?? "");
+      if (realPath(file) === main) {
+        // The oldest: its guide leads to the next.
+        older = Math.min(older, writtenBefore(d, fixes) ?? Infinity);
+      }
+    }
+    if (older !== Infinity) {
+      void this.migration.show(doc.fileName, older);
     }
     const previous = this.checked.get(doc.uri.toString())?.files ?? [];
     // A compiler before 0.20.3 gives no `files` when there are errors: keep what was known.

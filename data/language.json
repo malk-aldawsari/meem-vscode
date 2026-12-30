@@ -1,5 +1,5 @@
 {
- "compiler": "0.21.0",
+ "compiler": "0.22.0",
  "features": [
   "check",
   "json",
@@ -334,11 +334,38 @@
    "contextual": false
   },
   {
+   "word": "dynlist",
+   "aliases": [],
+   "kind": "value",
+   "role": "dynamic_list",
+   "description": "a list that changes:  q = dynlist(1, 2)   and an empty one names its type:  dynlist[str]()  . its one owner frees it:  closure free(q)   (since 0.22.0)",
+   "opens_block": false,
+   "contextual": true
+  },
+  {
+   "word": "dynmap",
+   "aliases": [],
+   "kind": "value",
+   "role": "dynamic_map",
+   "description": "a map that changes:  m = dynmap(\"a\": 1)   and an empty one names its types:  dynmap[str, i64]()   (since 0.22.0)",
+   "opens_block": false,
+   "contextual": true
+  },
+  {
    "word": "and",
    "aliases": [],
    "kind": "logic",
    "role": "and",
    "description": "true when both sides hold (the right side is not evaluated if the left is false)",
+   "opens_block": false,
+   "contextual": false
+  },
+  {
+   "word": "not",
+   "aliases": [],
+   "kind": "logic",
+   "role": "not",
+   "description": "the opposite of a boolean:  not ready  . it applies after a comparison: not a == b is not (a == b)",
    "opens_block": false,
    "contextual": false
   },
@@ -411,11 +438,19 @@
   },
   {
    "word": "map",
-   "description": "a map {key: value}"
+   "description": "a map {\"a\": 1}, which never changes; dynmap is the one that does"
   },
   {
    "word": "list",
-   "description": "a list [items] that can grow"
+   "description": "a list [1, 2], which never changes; dynlist is the one that grows"
+  },
+  {
+   "word": "dynmap",
+   "description": ""
+  },
+  {
+   "word": "dynlist",
+   "description": ""
   },
   {
    "word": "array",
@@ -548,7 +583,7 @@
    "name": "print",
    "aliases": [],
    "usage": "print(value, value, ...)",
-   "summary": "prints the values one after another with no separator, then a newline",
+   "summary": "prints the values with a space between each two, then a newline (since 0.22.0; to join with no space, build one str with +)",
    "min_args": 0,
    "max_args": null,
    "signatures": [
@@ -575,6 +610,35 @@
    ],
    "returns": null,
    "reserved": true,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "char",
+   "aliases": [],
+   "usage": "char(code)",
+   "summary": "the character of a Unicode code point, or nil when the number is not one (negative, above 1114111, or 55296 to 57343). i64(c) is the way back (since 0.22.0)",
+   "min_args": 1,
+   "max_args": 1,
+   "signatures": [
+    {
+     "label": "char(code i64) char?",
+     "params": [
+      {
+       "name": "code",
+       "type": "i64",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "char?",
+     "type_params": []
+    }
+   ],
+   "returns": "char?",
+   "reserved": false,
    "loop_only": false,
    "type_args": []
   },
@@ -704,11 +768,11 @@
    "max_args": 2,
    "signatures": [
     {
-     "label": "append(items list[T], value T)",
+     "label": "append(items dynlist[T], value T)",
      "params": [
       {
        "name": "items",
-       "type": "list[T]",
+       "type": "dynlist[T]",
        "kind": "value",
        "optional": false,
        "variadic": false,
@@ -1042,11 +1106,11 @@
    "max_args": 2,
    "signatures": [
     {
-     "label": "remove(table map[K, V], key K) V",
+     "label": "remove(table dynmap[K, V], key K) V",
      "params": [
       {
        "name": "table",
-       "type": "map[K, V]",
+       "type": "dynmap[K, V]",
        "kind": "value",
        "optional": false,
        "variadic": false,
@@ -1074,11 +1138,11 @@
      ]
     },
     {
-     "label": "remove(items list[T], index i64)",
+     "label": "remove(items dynlist[T], index i64)",
      "params": [
       {
        "name": "items",
-       "type": "list[T]",
+       "type": "dynlist[T]",
        "kind": "value",
        "optional": false,
        "variadic": false,
@@ -1116,6 +1180,66 @@
    "max_args": 1,
    "signatures": [
     {
+     "label": "copy(items list[T][, a allocator]) dynlist[T]",
+     "params": [
+      {
+       "name": "items",
+       "type": "list[T]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "a",
+       "type": "allocator",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "dynlist[T]",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": null
+      }
+     ]
+    },
+    {
+     "label": "copy(table map[K, V][, a allocator]) dynmap[K, V]",
+     "params": [
+      {
+       "name": "table",
+       "type": "map[K, V]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "a",
+       "type": "allocator",
+       "kind": "value",
+       "optional": true,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "dynmap[K, V]",
+     "type_params": [
+      {
+       "name": "K",
+       "constraint": null
+      },
+      {
+       "name": "V",
+       "constraint": null
+      }
+     ]
+    },
+    {
      "label": "copy(value T[, a allocator]) T",
      "params": [
       {
@@ -1144,7 +1268,7 @@
      ]
     }
    ],
-   "returns": "T",
+   "returns": "dynlist[T]",
    "reserved": false,
    "loop_only": false,
    "type_args": []
@@ -1158,7 +1282,7 @@
    "max_args": 1,
    "signatures": [
     {
-     "label": "list_of(items list[T], a allocator) list[T]",
+     "label": "list_of(items list[T], a allocator) dynlist[T]",
      "params": [
       {
        "name": "items",
@@ -1177,7 +1301,7 @@
        "ref": false
       }
      ],
-     "returns": "list[T]",
+     "returns": "dynlist[T]",
      "type_params": [
       {
        "name": "T",
@@ -1186,7 +1310,7 @@
      ]
     }
    ],
-   "returns": "list[T]",
+   "returns": "dynlist[T]",
    "reserved": false,
    "loop_only": false,
    "type_args": []
@@ -1300,7 +1424,7 @@
    "name": "free",
    "aliases": [],
    "usage": "free(value[, allocator])",
-   "summary": "gives memory back now: a list, a map, a str or a struct holding them, whole and with what is in it (optional since 0.21.0: it happens by itself when the owner ends), or inside danger a slot from 'new' or a block from 'alloc' (with the allocator that allocated it; if left out, the default)",
+   "summary": "gives a dynlist, a dynmap or what holds them back now, with everything in it. It is optional: this happens by itself when the owner ends. Or, inside danger, a slot from 'new' or a block from 'alloc' (with the allocator that allocated it; if left out, the default)",
    "min_args": 1,
    "max_args": 2,
    "signatures": [
@@ -1333,11 +1457,11 @@
      ]
     },
     {
-     "label": "free(items list[T][, a allocator])",
+     "label": "free(items dynlist[T][, a allocator])",
      "params": [
       {
        "name": "items",
-       "type": "list[T]",
+       "type": "dynlist[T]",
        "kind": "value",
        "optional": false,
        "variadic": false,
@@ -1361,11 +1485,11 @@
      ]
     },
     {
-     "label": "free(table map[K, V][, a allocator])",
+     "label": "free(table dynmap[K, V][, a allocator])",
      "params": [
       {
        "name": "table",
-       "type": "map[K, V]",
+       "type": "dynmap[K, V]",
        "kind": "value",
        "optional": false,
        "variadic": false,
@@ -1735,7 +1859,7 @@
    "name": "sub",
    "aliases": [],
    "usage": "sub(text, start, end)   or   sub(text, start)",
-   "summary": "a part of the text (counted in characters) as a view over its own bytes, with no allocation and no copy (0.7.0); it lives as long as the original text does, and is never freed",
+   "summary": "a part of the text (counted in characters) as a view over its own bytes, with no allocation; giving it a name takes a copy",
    "min_args": 2,
    "max_args": 3,
    "signatures": [
@@ -3164,11 +3288,11 @@
    "max_args": 3,
    "signatures": [
     {
-     "label": "insert(items list[T], index i64, value T)",
+     "label": "insert(items dynlist[T], index i64, value T)",
      "params": [
       {
        "name": "items",
-       "type": "list[T]",
+       "type": "dynlist[T]",
        "kind": "value",
        "optional": false,
        "variadic": false,
@@ -3214,11 +3338,11 @@
    "max_args": 1,
    "signatures": [
     {
-     "label": "sort(items list[T])",
+     "label": "sort(items dynlist[T])",
      "params": [
       {
        "name": "items",
-       "type": "list[T]",
+       "type": "dynlist[T]",
        "kind": "value",
        "optional": false,
        "variadic": false,
@@ -3240,6 +3364,90 @@
    "type_args": []
   },
   {
+   "name": "sorted",
+   "aliases": [],
+   "usage": "sorted(list)",
+   "summary": "a new list with the same items in ascending order (integers, fractions or strings); the list itself does not change (since 0.22.0)",
+   "min_args": 1,
+   "max_args": 1,
+   "signatures": [
+    {
+     "label": "sorted(items list[T]) list[T]",
+     "params": [
+      {
+       "name": "items",
+       "type": "list[T]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": "list[T]",
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": "ordered"
+      }
+     ]
+    }
+   ],
+   "returns": "list[T]",
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "swap",
+   "aliases": [],
+   "usage": "swap(&list, i, j)",
+   "summary": "exchanges two items of a dynlist in place, with no copy; an index out of bounds is a runtime error (since 0.22.0)",
+   "min_args": 3,
+   "max_args": 3,
+   "signatures": [
+    {
+     "label": "swap(items &dynlist[T], i i64, j i64)",
+     "params": [
+      {
+       "name": "items",
+       "type": "&dynlist[T]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "i",
+       "type": "i64",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "j",
+       "type": "i64",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": null,
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": null
+      }
+     ]
+    }
+   ],
+   "returns": null,
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
    "name": "sort_by",
    "aliases": [],
    "usage": "sort_by(list, before)",
@@ -3248,11 +3456,11 @@
    "max_args": 2,
    "signatures": [
     {
-     "label": "sort_by(items list[T], before func(T, T) bool)",
+     "label": "sort_by(items dynlist[T], before func(T, T) bool)",
      "params": [
       {
        "name": "items",
-       "type": "list[T]",
+       "type": "dynlist[T]",
        "kind": "value",
        "optional": false,
        "variadic": false,
@@ -3290,11 +3498,11 @@
    "max_args": 1,
    "signatures": [
     {
-     "label": "reverse(items list[T])",
+     "label": "reverse(items dynlist[T])",
      "params": [
       {
        "name": "items",
-       "type": "list[T]",
+       "type": "dynlist[T]",
        "kind": "value",
        "optional": false,
        "variadic": false,
@@ -3365,7 +3573,7 @@
    "name": "values",
    "aliases": [],
    "usage": "values(map[, allocator])",
-   "summary": "a new list of the map's values in insertion order, from the allocator (if left out, the default); each value is a copy (since 0.21.0)",
+   "summary": "a new list of the map's values in insertion order, from the allocator (if left out, the default); the list never changes; copy it to change it",
    "min_args": 1,
    "max_args": 1,
    "signatures": [
@@ -3703,14 +3911,13 @@
      ],
      "returns": "Stack[T]",
      "extern": false,
-     "summary": "A stack from items (and for an empty one pass an empty list with its type written:",
+     "summary": "A stack from items (and for an empty one:  collections.stack_of(dynlist[i64]())  with its type written).",
      "doc": [
-      "A stack from items (and for an empty one pass an empty list with its type written:",
-      "`items list[i64] = []`).",
+      "A stack from items (and for an empty one:  collections.stack_of(dynlist[i64]())  with its type written).",
       "The item type is inferred from the list, so it is not written explicitly. The stack holds a copy.",
-      "example: stack_len(stack_of([1, 2, 3]))  ←  3"
+      "example: collections.stack_len(collections.stack_of([1, 2, 3]))  ←  3"
      ],
-     "line": 27
+     "line": 25
     },
     {
      "name": "queue_of",
@@ -3730,9 +3937,9 @@
      "summary": "A queue from a copy of items, the first of them the front of the queue.",
      "doc": [
       "A queue from a copy of items, the first of them the front of the queue.",
-      "example: queue_len(queue_of([1, 2]))  ←  2"
+      "example: collections.queue_len(collections.queue_of([1, 2]))  ←  2"
      ],
-     "line": 32
+     "line": 30
     },
     {
      "name": "set_of",
@@ -3752,9 +3959,9 @@
      "summary": "A set from the items of a list (a repeat is merged). It requires that T be hashable.",
      "doc": [
       "A set from the items of a list (a repeat is merged). It requires that T be hashable.",
-      "example: set_len(set_of([3, 1, 3]))  ←  2"
+      "example: collections.set_len(collections.set_of([3, 1, 3]))  ←  2"
      ],
-     "line": 37
+     "line": 35
     },
     {
      "name": "push",
@@ -3779,9 +3986,9 @@
      "summary": "Puts `item` on top of the stack.",
      "doc": [
       "Puts `item` on top of the stack.",
-      "usage: s = stack_of([1])  then  push(&s, 2)  and its top becomes 2"
+      "usage: s = collections.stack_of([1])  then  collections.push(&s, 2)  and its top becomes 2"
      ],
-     "line": 45
+     "line": 43
     },
     {
      "name": "pop",
@@ -3801,9 +4008,9 @@
      "summary": "Takes the top of the stack and returns it, or nil when the stack is empty.",
      "doc": [
       "Takes the top of the stack and returns it, or nil when the stack is empty.",
-      "usage: s = stack_of([1, 2])  then  pop(&s)  gives 2  (nil when it is empty)"
+      "usage: s = collections.stack_of([1, 2])  then  collections.pop(&s)  gives 2  (nil when it is empty)"
      ],
-     "line": 50
+     "line": 48
     },
     {
      "name": "top",
@@ -3823,9 +4030,9 @@
      "summary": "The top of the stack without taking it, or nil.",
      "doc": [
       "The top of the stack without taking it, or nil.",
-      "example: top(stack_of([1, 2, 3]))  ←  3"
+      "example: collections.top(collections.stack_of([1, 2, 3]))  ←  3"
      ],
-     "line": 60
+     "line": 58
     },
     {
      "name": "stack_len",
@@ -3845,31 +4052,9 @@
      "summary": "How many items the stack holds.",
      "doc": [
       "How many items the stack holds.",
-      "example: stack_len(stack_of([5]))  ←  1"
+      "example: collections.stack_len(collections.stack_of([5]))  ←  1"
      ],
-     "line": 67
-    },
-    {
-     "name": "free_stack",
-     "usage": "free_stack[T](s &Stack[T])",
-     "type_params": [
-      "T"
-     ],
-     "params": [
-      {
-       "name": "s",
-       "type": "Stack[T]",
-       "ref": true
-      }
-     ],
-     "returns": null,
-     "extern": false,
-     "summary": "Empties the stack now and gives its memory back (not needed: it ends with its variable).",
-     "doc": [
-      "Empties the stack now and gives its memory back (not needed: it ends with its variable).",
-      "usage: s = stack_of([1, 2])  then  free_stack(&s)"
-     ],
-     "line": 72
+     "line": 65
     },
     {
      "name": "push_back",
@@ -3894,9 +4079,9 @@
      "summary": "Puts `item` at the back of the queue.",
      "doc": [
       "Puts `item` at the back of the queue.",
-      "usage: q = queue_of([1])  then  push_back(&q, 2)  and its back becomes 2"
+      "usage: q = collections.queue_of([1])  then  collections.push_back(&q, 2)  and its back becomes 2"
      ],
-     "line": 77
+     "line": 70
     },
     {
      "name": "pop_front",
@@ -3916,9 +4101,9 @@
      "summary": "Takes the front of the queue and returns it, or nil when the queue is empty.",
      "doc": [
       "Takes the front of the queue and returns it, or nil when the queue is empty.",
-      "usage: q = queue_of([1, 2])  then  pop_front(&q)  gives 1  (nil when it is empty)"
+      "usage: q = collections.queue_of([1, 2])  then  collections.pop_front(&q)  gives 1  (nil when it is empty)"
      ],
-     "line": 82
+     "line": 75
     },
     {
      "name": "queue_len",
@@ -3938,31 +4123,9 @@
      "summary": "How many items the queue holds.",
      "doc": [
       "How many items the queue holds.",
-      "example: queue_len(queue_of([5, 6]))  ←  2"
+      "example: collections.queue_len(collections.queue_of([5, 6]))  ←  2"
      ],
-     "line": 91
-    },
-    {
-     "name": "free_queue",
-     "usage": "free_queue[T](q &Queue[T])",
-     "type_params": [
-      "T"
-     ],
-     "params": [
-      {
-       "name": "q",
-       "type": "Queue[T]",
-       "ref": true
-      }
-     ],
-     "returns": null,
-     "extern": false,
-     "summary": "Empties the queue now and gives its memory back (not needed: it ends with its variable).",
-     "doc": [
-      "Empties the queue now and gives its memory back (not needed: it ends with its variable).",
-      "usage: q = queue_of([1, 2])  then  free_queue(&q)"
-     ],
-     "line": 96
+     "line": 84
     },
     {
      "name": "set_add",
@@ -3987,9 +4150,9 @@
      "summary": "Adds `item` to the set (what is already there is not repeated).",
      "doc": [
       "Adds `item` to the set (what is already there is not repeated).",
-      "usage: s = set_of([1])  then  set_add(&s, 2)  and its length becomes 2"
+      "usage: s = collections.set_of([1])  then  collections.set_add(&s, 2)  and its length becomes 2"
      ],
-     "line": 101
+     "line": 89
     },
     {
      "name": "set_has",
@@ -4014,9 +4177,9 @@
      "summary": "Is `item` in the set?",
      "doc": [
       "Is `item` in the set?",
-      "example: set_has(set_of([1, 2]), 2)  ←  true"
+      "example: collections.set_has(collections.set_of([1, 2]), 2)  ←  true"
      ],
-     "line": 106
+     "line": 94
     },
     {
      "name": "set_remove",
@@ -4041,9 +4204,9 @@
      "summary": "Removes `item` if it is there; returns whether it was.",
      "doc": [
       "Removes `item` if it is there; returns whether it was.",
-      "usage: s = set_of([1])  then  set_remove(&s, 1)  gives true"
+      "usage: s = collections.set_of([1])  then  collections.set_remove(&s, 1)  gives true"
      ],
-     "line": 111
+     "line": 99
     },
     {
      "name": "set_len",
@@ -4063,31 +4226,9 @@
      "summary": "How many items the set holds.",
      "doc": [
       "How many items the set holds.",
-      "example: set_len(set_of([1, 1]))  ←  1"
+      "example: collections.set_len(collections.set_of([1, 1]))  ←  1"
      ],
-     "line": 119
-    },
-    {
-     "name": "free_set",
-     "usage": "free_set[T](s &Set[T])",
-     "type_params": [
-      "T"
-     ],
-     "params": [
-      {
-       "name": "s",
-       "type": "Set[T]",
-       "ref": true
-      }
-     ],
-     "returns": null,
-     "extern": false,
-     "summary": "Empties the set now and gives its memory back (not needed: it ends with its variable).",
-     "doc": [
-      "Empties the set now and gives its memory back (not needed: it ends with its variable).",
-      "usage: s = set_of([1, 2])  then  free_set(&s)"
-     ],
-     "line": 124
+     "line": 107
     }
    ],
    "structs": [
@@ -4099,18 +4240,18 @@
      "fields": [
       {
        "name": "items",
-       "type": "list[T]",
+       "type": "dynlist[T]",
        "has_default": false,
        "summary": "",
        "doc": [],
-       "line": 13
+       "line": 12
       }
      ],
      "summary": "Stack: last in, first out. Its items are a list, and its last item is the top of the stack.",
      "doc": [
       "Stack: last in, first out. Its items are a list, and its last item is the top of the stack."
      ],
-     "line": 12
+     "line": 11
     },
     {
      "name": "Queue",
@@ -4120,18 +4261,18 @@
      "fields": [
       {
        "name": "items",
-       "type": "list[T]",
+       "type": "dynlist[T]",
        "has_default": false,
        "summary": "",
        "doc": [],
-       "line": 17
+       "line": 16
       }
      ],
      "summary": "Queue: first in, first out. It is taken from the front with pop_front.",
      "doc": [
       "Queue: first in, first out. It is taken from the front with pop_front."
      ],
-     "line": 16
+     "line": 15
     },
     {
      "name": "Set",
@@ -4141,18 +4282,18 @@
      "fields": [
       {
        "name": "table",
-       "type": "map[T, bool]",
+       "type": "dynmap[T, bool]",
        "has_default": false,
        "summary": "",
        "doc": [],
-       "line": 21
+       "line": 20
       }
      ],
      "summary": "Set: membership without repetition, over map[T, bool], so T's hash and equality are the map's.",
      "doc": [
       "Set: membership without repetition, over map[T, bool], so T's hash and equality are the map's."
      ],
-     "line": 20
+     "line": 19
     }
    ],
    "enums": [],
@@ -4186,7 +4327,7 @@
       "directory), TooLarge (bigger than 1 GB), NotText (bytes that are not UTF-8, or a zero byte),",
       "OutOfMemory, SystemFailure. Line endings stay as they are in the file.",
       "The text comes from the allocator `a` if passed, otherwise from the default.",
-      "usage: text, err = read_file(\"data.txt\")   then   if err != nil:  (or  text, _ = read_file(...))"
+      "usage: text, err = fs.read_file(\"data.txt\")   then   if err != nil:  (or  text, _ = fs.read_file(...))"
      ],
      "line": 58
     },
@@ -4213,7 +4354,7 @@
       "Writes the text into the file: it creates it when it does not exist, and replaces all of its",
       "content when it does. It fails with: NotFound (a missing directory in the path),",
       "PermissionDenied, NotAFile, SystemFailure. It adds no newline at the end.",
-      "usage: err = write_file(\"out.txt\", \"the first line\\n\")"
+      "usage: err = fs.write_file(\"out.txt\", \"the first line\\n\")"
      ],
      "line": 93
     },
@@ -4239,7 +4380,7 @@
      "doc": [
       "Appends the text to the end of the file, and creates it when it does not exist. Its errors are",
       "those of write_file.",
-      "usage: err = append_file(\"log.txt\", \"a new event\\n\")"
+      "usage: err = fs.append_file(\"log.txt\", \"a new event\\n\")"
      ],
      "line": 101
     },
@@ -4260,7 +4401,7 @@
      "doc": [
       "Is there a file at the path that opens for reading? false when there is nothing there, for a",
       "directory, and when there is no permission to read it. It does not fail.",
-      "example: file_exists(\"/no/such/path/at/all\")  ←  false"
+      "example: fs.file_exists(\"/no/such/path/at/all\")  ←  false"
      ],
      "line": 109
     },
@@ -4289,7 +4430,7 @@
       "removed whole: no \\r is left at the end of a line (since 0.8.0).",
       "Its errors are those of read_file. The list and its strings come from the allocator `a` if",
       "passed, otherwise from the default.",
-      "usage: items, err = read_lines(\"data.txt\")   then   for line in items:"
+      "usage: items, err = fs.read_lines(\"data.txt\")   then   loop line in items:"
      ],
      "line": 125
     },
@@ -4316,9 +4457,9 @@
       "The names of what is in the directory (files and directories) sorted by code point, without \".\"",
       "and \"..\". It fails with: NotFound, PermissionDenied, NotADirectory, SystemFailure. The list and",
       "its strings come from the allocator `a` if passed, otherwise from the default.",
-      "usage: items, err = list_dir(\".\")   then   for name in items:"
+      "usage: items, err = fs.list_dir(\".\")   then   loop name in items:"
      ],
-     "line": 147
+     "line": 150
     },
     {
      "name": "create_dir",
@@ -4337,9 +4478,9 @@
      "doc": [
       "Creates a directory (it does not create the ones above it). It fails with: AlreadyExists,",
       "NotFound (the one above it), PermissionDenied, NotADirectory, SystemFailure.",
-      "usage: err = create_dir(\"out\")"
+      "usage: err = fs.create_dir(\"out\")"
      ],
-     "line": 167
+     "line": 170
     },
     {
      "name": "remove_file",
@@ -4358,9 +4499,9 @@
      "doc": [
       "Removes a file (not a directory). It fails with: NotFound, PermissionDenied, NotAFile (a",
       "directory), SystemFailure.",
-      "usage: err = remove_file(\"temp.txt\")"
+      "usage: err = fs.remove_file(\"temp.txt\")"
      ],
-     "line": 175
+     "line": 178
     },
     {
      "name": "open_read",
@@ -4381,7 +4522,7 @@
       "SystemFailure (and the path is in the error).",
       "usage: r, err = fs.open_read(\"data.csv\")  then  closure fs.close(r)"
      ],
-     "line": 220
+     "line": 279
     },
     {
      "name": "open_write",
@@ -4402,7 +4543,7 @@
       "(a missing directory), PermissionDenied, NotAFile, SystemFailure.",
       "usage: w, err = fs.open_write(\"out.txt\")  then  closure _ = fs.close(w)"
      ],
-     "line": 230
+     "line": 289
     },
     {
      "name": "open_append",
@@ -4423,7 +4564,7 @@
       "of open_write.",
       "usage: log, err = fs.open_append(\"server.log\")  then  closure _ = fs.close(log)"
      ],
-     "line": 240
+     "line": 299
     },
     {
      "name": "stdin",
@@ -4438,7 +4579,7 @@
       "buffer so their order never mixes.",
       "usage: line, err = fs.next_line(fs.stdin())"
      ],
-     "line": 250
+     "line": 309
     },
     {
      "name": "stdout",
@@ -4452,7 +4593,7 @@
       "The standard output as a writer (print's own buffer).",
       "usage: err = fs.write_line(fs.stdout(), \"done\")"
      ],
-     "line": 256
+     "line": 314
     },
     {
      "name": "stderr",
@@ -4466,7 +4607,7 @@
       "The standard error stream as a writer.",
       "usage: err = fs.write_line(fs.stderr(), \"warning: \", detail)"
      ],
-     "line": 262
+     "line": 319
     },
     {
      "name": "next_line",
@@ -4493,7 +4634,7 @@
       "TooLarge (longer than 1 GB), SystemFailure. The text comes from the allocator `a`, or the default.",
       "usage:  line, err = fs.next_line(r)  then  if line == nil: stop"
      ],
-     "line": 270
+     "line": 326
     },
     {
      "name": "close",
@@ -4516,7 +4657,7 @@
       "output and error are not closed (a writer is flushed).",
       "usage: closure fs.close(r)   or for a writer   closure _ = fs.close(w)"
      ],
-     "line": 302
+     "line": 357
     },
     {
      "name": "write",
@@ -4544,7 +4685,7 @@
       "close).",
       "usage: err = fs.write(w, name, \",\", count, \"\\n\")   or   err = fs.write_line(w, \"total: \", total)"
      ],
-     "line": 328
+     "line": 376
     },
     {
      "name": "write_line",
@@ -4569,7 +4710,7 @@
       "write and then \\n at the end of the values.",
       "usage: err = fs.write_line(w, \"total: \", total)"
      ],
-     "line": 336
+     "line": 384
     },
     {
      "name": "flush",
@@ -4590,7 +4731,7 @@
       "killed afterwards). It fails with: SystemFailure.",
       "usage: err = fs.flush(log)"
      ],
-     "line": 347
+     "line": 395
     },
     {
      "name": "read_bytes",
@@ -4616,7 +4757,7 @@
       "the file. It fails with: SystemFailure.",
       "usage: block = alloc(byte, 65536)  then, err = fs.read_bytes(r, block)"
      ],
-     "line": 355
+     "line": 403
     },
     {
      "name": "write_bytes",
@@ -4642,7 +4783,7 @@
       "SystemFailure.",
       "usage: err = fs.write_bytes(w, chunk(block, 0, n))"
      ],
-     "line": 366
+     "line": 414
     },
     {
      "name": "seek",
@@ -4668,7 +4809,7 @@
       "position(r) is where it is now. Both fail with: SystemFailure.",
       "usage: err = fs.seek(r, 8)"
      ],
-     "line": 375
+     "line": 423
     },
     {
      "name": "position",
@@ -4688,7 +4829,7 @@
       "The reading position now, in bytes from the start of the file.",
       "usage: at, err = fs.position(r)"
      ],
-     "line": 382
+     "line": 430
     },
     {
      "name": "read_file_bytes",
@@ -4715,7 +4856,7 @@
       "frees it with free(bytes[, a]).",
       "usage: b, err = fs.read_file_bytes(\"image.png\")  then  closure free(b)"
      ],
-     "line": 393
+     "line": 441
     },
     {
      "name": "write_file_bytes",
@@ -4741,7 +4882,7 @@
       "write_file.",
       "usage: err = fs.write_file_bytes(\"out.bin\", bytes)"
      ],
-     "line": 419
+     "line": 467
     }
    ],
    "structs": [
@@ -4750,12 +4891,12 @@
      "type_params": [],
      "fields": [
       {
-       "name": "_box",
-       "type": "pointer[_file_box]",
+       "name": "_id",
+       "type": "i64",
        "has_default": false,
        "summary": "",
        "doc": [],
-       "line": 198
+       "line": 213
       }
      ],
      "summary": "A file open for reading (from open_read or stdin()). It is closed with close(r), and better with",
@@ -4764,19 +4905,19 @@
       "closure fs.close(r) right after opening it.",
       "usage: r, err = fs.open_read(\"data.txt\")"
      ],
-     "line": 197
+     "line": 212
     },
     {
      "name": "Writer",
      "type_params": [],
      "fields": [
       {
-       "name": "_box",
-       "type": "pointer[_file_box]",
+       "name": "_id",
+       "type": "i64",
        "has_default": false,
        "summary": "",
        "doc": [],
-       "line": 204
+       "line": 219
       }
      ],
      "summary": "A file open for writing (from open_write or open_append or stdout() or stderr()). close(w)",
@@ -4785,7 +4926,7 @@
       "flushes what is left and may fail.",
       "usage: w, err = fs.open_write(\"out.txt\")"
      ],
-     "line": 203
+     "line": 218
     }
    ],
    "enums": [],
@@ -4811,8 +4952,8 @@
      "summary": "The square root. A negative number: runtime error.",
      "doc": [
       "The square root. A negative number: runtime error.",
-      "example: sqrt(16.0)  ←  4.0",
-      "example: sqrt(2)  ←  1.4142135623730951"
+      "example: math.sqrt(16.0)  ←  4.0",
+      "example: math.sqrt(2)  ←  1.4142135623730951"
      ],
      "line": 41
     },
@@ -4837,8 +4978,8 @@
      "summary": "The base raised to the power.",
      "doc": [
       "The base raised to the power.",
-      "example: pow(2, 10)  ←  1024.0",
-      "example: pow(9, 0.5)  ←  3.0"
+      "example: math.pow(2, 10)  ←  1024.0",
+      "example: math.pow(9, 0.5)  ←  3.0"
      ],
      "line": 49
     },
@@ -4858,7 +4999,7 @@
      "summary": "The absolute value of a fraction.",
      "doc": [
       "The absolute value of a fraction.",
-      "example: abs(-2.5)  ←  2.5"
+      "example: math.abs(-2.5)  ←  2.5"
      ],
      "line": 54
     },
@@ -4878,7 +5019,7 @@
      "summary": "The absolute value of an integer. The smallest integer: runtime error (it has no positive twin).",
      "doc": [
       "The absolute value of an integer. The smallest integer: runtime error (it has no positive twin).",
-      "example: abs_int(-7)  ←  7"
+      "example: math.abs_int(-7)  ←  7"
      ],
      "line": 59
     },
@@ -4898,8 +5039,8 @@
      "summary": "The largest integer that does not exceed x. Outside the integer range: runtime error.",
      "doc": [
       "The largest integer that does not exceed x. Outside the integer range: runtime error.",
-      "example: floor(2.7)  ←  2",
-      "example: floor(-2.1)  ←  -3"
+      "example: math.floor(2.7)  ←  2",
+      "example: math.floor(-2.1)  ←  -3"
      ],
      "line": 67
     },
@@ -4919,8 +5060,8 @@
      "summary": "The smallest integer not less than x. Outside the integer range: runtime error.",
      "doc": [
       "The smallest integer not less than x. Outside the integer range: runtime error.",
-      "example: ceil(2.1)  ←  3",
-      "example: ceil(-2.7)  ←  -2"
+      "example: math.ceil(2.1)  ←  3",
+      "example: math.ceil(-2.7)  ←  -2"
      ],
      "line": 73
     },
@@ -4940,9 +5081,9 @@
      "summary": "The nearest integer; a half goes away from zero. Outside the integer range: runtime error.",
      "doc": [
       "The nearest integer; a half goes away from zero. Outside the integer range: runtime error.",
-      "example: round(2.5)  ←  3",
-      "example: round(-2.5)  ←  -3",
-      "example: round(2.4)  ←  2"
+      "example: math.round(2.5)  ←  3",
+      "example: math.round(-2.5)  ←  -3",
+      "example: math.round(2.4)  ←  2"
      ],
      "line": 80
     },
@@ -4963,8 +5104,8 @@
      "doc": [
       "The integer part of the fraction, dropping what is after the point (towards zero): it was",
       "`count(x)` before 0.12.0. Outside the i64 range, or not a number: runtime error.",
-      "example: trunc(3.9)  ←  3",
-      "example: trunc(-3.9)  ←  -3"
+      "example: math.trunc(3.9)  ←  3",
+      "example: math.trunc(-3.9)  ←  -3"
      ],
      "line": 87
     },
@@ -4989,8 +5130,8 @@
      "summary": "Rounds to a number of decimal places (0 to 15). Anything else: runtime error.",
      "doc": [
       "Rounds to a number of decimal places (0 to 15). Anything else: runtime error.",
-      "example: round_to(3.14159, 2)  ←  3.14",
-      "example: round_to(2.5, 0)  ←  3.0"
+      "example: math.round_to(3.14159, 2)  ←  3.14",
+      "example: math.round_to(2.5, 0)  ←  3.0"
      ],
      "line": 93
     },
@@ -5015,7 +5156,7 @@
      "summary": "The smaller of two fractions.",
      "doc": [
       "The smaller of two fractions.",
-      "example: min(2.5, 1.5)  ←  1.5"
+      "example: math.min(2.5, 1.5)  ←  1.5"
      ],
      "line": 101
     },
@@ -5040,7 +5181,7 @@
      "summary": "The larger of two fractions.",
      "doc": [
       "The larger of two fractions.",
-      "example: max(2.5, 1.5)  ←  2.5"
+      "example: math.max(2.5, 1.5)  ←  2.5"
      ],
      "line": 108
     },
@@ -5065,7 +5206,7 @@
      "summary": "The smaller of two integers.",
      "doc": [
       "The smaller of two integers.",
-      "example: min_int(3, -4)  ←  -4"
+      "example: math.min_int(3, -4)  ←  -4"
      ],
      "line": 115
     },
@@ -5090,7 +5231,7 @@
      "summary": "The larger of two integers.",
      "doc": [
       "The larger of two integers.",
-      "example: max_int(3, -4)  ←  3"
+      "example: math.max_int(3, -4)  ←  3"
      ],
      "line": 122
     },
@@ -5110,7 +5251,7 @@
      "summary": "The sine of the angle (in radians).",
      "doc": [
       "The sine of the angle (in radians).",
-      "example: sin(0)  ←  0.0"
+      "example: math.sin(0)  ←  0.0"
      ],
      "line": 129
     },
@@ -5130,7 +5271,7 @@
      "summary": "The cosine of the angle (in radians).",
      "doc": [
       "The cosine of the angle (in radians).",
-      "example: cos(0)  ←  1.0"
+      "example: math.cos(0)  ←  1.0"
      ],
      "line": 134
     },
@@ -5150,7 +5291,7 @@
      "summary": "The tangent of the angle (in radians).",
      "doc": [
       "The tangent of the angle (in radians).",
-      "example: tan(0)  ←  0.0"
+      "example: math.tan(0)  ←  0.0"
      ],
      "line": 139
     },
@@ -5170,7 +5311,7 @@
      "summary": "The angle whose sine is x (in radians). x outside [-1, 1]: runtime error.",
      "doc": [
       "The angle whose sine is x (in radians). x outside [-1, 1]: runtime error.",
-      "example: asin(1)  ←  1.5707963267948966"
+      "example: math.asin(1)  ←  1.5707963267948966"
      ],
      "line": 144
     },
@@ -5190,7 +5331,7 @@
      "summary": "The angle whose cosine is x (in radians). x outside [-1, 1]: runtime error.",
      "doc": [
       "The angle whose cosine is x (in radians). x outside [-1, 1]: runtime error.",
-      "example: acos(1)  ←  0.0"
+      "example: math.acos(1)  ←  0.0"
      ],
      "line": 151
     },
@@ -5210,7 +5351,7 @@
      "summary": "The angle whose tangent is x (in radians).",
      "doc": [
       "The angle whose tangent is x (in radians).",
-      "example: atan(0)  ←  0.0"
+      "example: math.atan(0)  ←  0.0"
      ],
      "line": 158
     },
@@ -5236,7 +5377,7 @@
      "doc": [
       "The angle of the point (x, y) from the horizontal axis (in radians, between -pi and pi). The",
       "order is y then x.",
-      "example: atan2(1, 1)  ←  0.7853981633974483"
+      "example: math.atan2(1, 1)  ←  0.7853981633974483"
      ],
      "line": 164
     },
@@ -5256,7 +5397,7 @@
      "summary": "Turns degrees into radians.",
      "doc": [
       "Turns degrees into radians.",
-      "example: to_radians(180)  ←  3.141592653589793"
+      "example: math.to_radians(180)  ←  3.141592653589793"
      ],
      "line": 169
     },
@@ -5276,7 +5417,7 @@
      "summary": "Turns radians into degrees.",
      "doc": [
       "Turns radians into degrees.",
-      "example: to_degrees(pi)  ←  180.0"
+      "example: math.to_degrees(math.pi)  ←  180.0"
      ],
      "line": 174
     },
@@ -5296,7 +5437,7 @@
      "summary": "The natural logarithm. A non-positive number: runtime error.",
      "doc": [
       "The natural logarithm. A non-positive number: runtime error.",
-      "example: log(1)  ←  0.0"
+      "example: math.log(1)  ←  0.0"
      ],
      "line": 179
     },
@@ -5316,7 +5457,7 @@
      "summary": "The logarithm to base 10. A non-positive number: runtime error.",
      "doc": [
       "The logarithm to base 10. A non-positive number: runtime error.",
-      "example: log10(100)  ←  2.0"
+      "example: math.log10(100)  ←  2.0"
      ],
      "line": 186
     },
@@ -5336,7 +5477,7 @@
      "summary": "The logarithm to base 2. A non-positive number: runtime error.",
      "doc": [
       "The logarithm to base 2. A non-positive number: runtime error.",
-      "example: log2(8)  ←  3.0"
+      "example: math.log2(8)  ←  3.0"
      ],
      "line": 193
     },
@@ -5356,7 +5497,7 @@
      "summary": "Euler's number raised to x.",
      "doc": [
       "Euler's number raised to x.",
-      "example: exp(0)  ←  1.0"
+      "example: math.exp(0)  ←  1.0"
      ],
      "line": 200
     },
@@ -5381,8 +5522,8 @@
      "summary": "The greatest common divisor of two integers (the sign is dropped; zero with n gives n).",
      "doc": [
       "The greatest common divisor of two integers (the sign is dropped; zero with n gives n).",
-      "example: gcd(-12, 18)  ←  6",
-      "example: gcd(0, 5)  ←  5"
+      "example: math.gcd(-12, 18)  ←  6",
+      "example: math.gcd(0, 5)  ←  5"
      ],
      "line": 206
     },
@@ -5407,7 +5548,7 @@
      "summary": "The least common multiple of two integers (zero if either is zero).",
      "doc": [
       "The least common multiple of two integers (zero if either is zero).",
-      "example: lcm(4, 6)  ←  12"
+      "example: math.lcm(4, 6)  ←  12"
      ],
      "line": 217
     },
@@ -5427,7 +5568,7 @@
      "summary": "Is the value \"not a number\" (the result of an undefined operation such as 0.0 / 0.0)?",
      "doc": [
       "Is the value \"not a number\" (the result of an undefined operation such as 0.0 / 0.0)?",
-      "example: is_nan(1.5)  ←  false"
+      "example: math.is_nan(1.5)  ←  false"
      ],
      "line": 224
     },
@@ -5447,8 +5588,8 @@
      "summary": "Is the value infinite (positive or negative)?",
      "doc": [
       "Is the value infinite (positive or negative)?",
-      "example: is_inf(1.5)  ←  false",
-      "example: is_inf(1.0 / 0.0)  ←  true"
+      "example: math.is_inf(1.5)  ←  false",
+      "example: math.is_inf(1.0 / 0.0)  ←  true"
      ],
      "line": 230
     },
@@ -5482,11 +5623,11 @@
       "The rounding is of the value actually stored (binary), and on an exact tie to the even digit:",
       "format_float(0.125, 2) gives 0.12, and format_float(2.675, 2) gives 2.67 because 2.675 is stored",
       "slightly below it. The result fills the places with zeros: format_float(2, 3) gives 2.000.",
-      "example: format_float(3.14159, 2)  ←  3.14",
-      "example: format_float(2, 3)  ←  2.000",
-      "example: format_float(-1234.5678, 1)  ←  -1234.6",
-      "example: format_float(0.125, 2)  ←  0.12",
-      "example: format_float(2.5, 0)  ←  2",
+      "example: math.format_float(3.14159, 2)  ←  3.14",
+      "example: math.format_float(2, 3)  ←  2.000",
+      "example: math.format_float(-1234.5678, 1)  ←  -1234.6",
+      "example: math.format_float(0.125, 2)  ←  0.12",
+      "example: math.format_float(2.5, 0)  ←  2",
       "The text comes from the allocator `a` if passed, otherwise from the default."
      ],
      "line": 246
@@ -5524,9 +5665,9 @@
       "The integer as text in a width of at least `width` characters (0 to 100): padded on the left with",
       "spaces, or with zeros after the sign when `zeros` is true. A number longer than the width is left",
       "as it is; a width outside the range is a runtime error (since 0.8.0).",
-      "example: format_int(42, 5, true)  ←  00042",
-      "example: format_int(-7, 4, true)  ←  -007",
-      "example: format_int(123456, 3, true)  ←  123456",
+      "example: math.format_int(42, 5, true)  ←  00042",
+      "example: math.format_int(-7, 4, true)  ←  -007",
+      "example: math.format_int(123456, 3, true)  ←  123456",
       "The text comes from the allocator `a` if passed, otherwise from the default."
      ],
      "line": 259
@@ -5542,7 +5683,7 @@
      "summary": "The ratio of a circle's circumference to its diameter.",
      "doc": [
       "The ratio of a circle's circumference to its diameter.",
-      "example: pi  ←  3.141592653589793"
+      "example: math.pi  ←  3.141592653589793"
      ],
      "line": 32
     },
@@ -5552,7 +5693,7 @@
      "summary": "The base of the natural logarithm (Euler's number).",
      "doc": [
       "The base of the natural logarithm (Euler's number).",
-      "example: e  ←  2.718281828459045"
+      "example: math.e  ←  2.718281828459045"
      ],
      "line": 36
     }
@@ -5582,7 +5723,7 @@
       "the allocator `a` if passed, otherwise from the default.",
       "In a direct run they are what follows \"--\":  meem run program.me -- a b   and in a built file:",
       "./program a b",
-      "example: len(args())  ←  0"
+      "example: len(os.args())  ←  0"
      ],
      "line": 54
     },
@@ -5604,7 +5745,7 @@
       "The value of an environment variable, or nil when it is not defined. A variable defined with an",
       "empty value gives an empty string, not nil.",
       "The string is a view over the process's own environment (not copied, not freed).",
-      "example: env(\"NO_SUCH_VARIABLE_AT_ALL\") == nil  ←  true"
+      "example: os.env(\"NO_SUCH_VARIABLE_AT_ALL\") == nil  ←  true"
      ],
      "line": 62
     },
@@ -5626,7 +5767,7 @@
       "Ends the program at once with the given exit code (0 is success). The code is between 0 and 255;",
       "anything else is a runtime error.",
       "Everything printed before it is written out. A --debug-mem report is not printed after such an end.",
-      "usage: exit(2)"
+      "usage: os.exit(2)"
      ],
      "line": 70
     },
@@ -5641,7 +5782,7 @@
      "doc": [
       "The time now: the seconds since the start of 1970 (UTC) with their fraction. A wall clock: it may",
       "be adjusted and jump, so to measure a duration use monotonic.",
-      "example: time() > 1700000000.0  ←  true"
+      "example: os.time() > 1700000000.0  ←  true"
      ],
      "line": 78
     },
@@ -5657,7 +5798,7 @@
       "A steady clock in seconds for measuring durations: it never goes backwards and is not affected by",
       "adjusting the system clock. Its value alone means nothing; the meaning is in the difference",
       "between two readings:  start = monotonic()  then  monotonic() - start",
-      "example: monotonic() >= 0.0  ←  true"
+      "example: os.monotonic() >= 0.0  ←  true"
      ],
      "line": 85
     },
@@ -5672,7 +5813,7 @@
      "doc": [
       "The date now in the machine's local time (the zone from the TZ environment variable, otherwise",
       "from the system setting). The Gregorian calendar.",
-      "example: now().year >= 2026  ←  true"
+      "example: os.now().year >= 2026  ←  true"
      ],
      "line": 91
     },
@@ -5699,7 +5840,7 @@
       "The date as text in local ISO 8601 with no time zone: year-month-day then T and",
       "hour:minute:second, two digits for every part after the year (since 0.8.0). The text comes from",
       "the allocator `a` if passed, otherwise from the default.",
-      "example: format_date(DateTime(2026, 3, 7, 9, 5, 0))  ←  2026-03-07T09:05:00"
+      "example: os.format_date(os.DateTime(2026, 3, 7, 9, 5, 0))  ←  2026-03-07T09:05:00"
      ],
      "line": 110
     },
@@ -5721,7 +5862,7 @@
       "Waits for a duration in milliseconds and then the program carries on (since 0.8.0). 0 does not",
       "wait; a negative duration is a runtime error. A signal that interrupts the wait does not shorten",
       "it: what is left of it is waited out.",
-      "usage: sleep(250)"
+      "usage: os.sleep(250)"
      ],
      "line": 131
     },
@@ -5841,9 +5982,9 @@
       "The two paths joined by one separator: a \"/\" between them unless the first already ends in one.",
       "A second path that is absolute (starts with \"/\") is returned on its own, and an empty first path",
       "returns the second. The text comes from the allocator `a` if passed, otherwise from the default.",
-      "example: join(\"data\", \"log.txt\")  ←  data/log.txt",
-      "example: join(\"data/\", \"log.txt\")  ←  data/log.txt",
-      "example: join(\"data\", \"/tmp/x\")  ←  /tmp/x"
+      "example: path.join(\"data\", \"log.txt\")  ←  data/log.txt",
+      "example: path.join(\"data/\", \"log.txt\")  ←  data/log.txt",
+      "example: path.join(\"data\", \"/tmp/x\")  ←  /tmp/x"
      ],
      "line": 28
     },
@@ -5864,9 +6005,9 @@
      "doc": [
       "The last part of the path, after the last \"/\": the whole path when it holds no separator, and nil",
       "when it ends in one (since 0.12.0; it used to be the empty string).",
-      "example: file_name(\"data/2026/log.txt\")  ←  log.txt",
-      "example: file_name(\"log.txt\")  ←  log.txt",
-      "example: file_name(\"data/\") == nil  ←  true"
+      "example: path.file_name(\"data/2026/log.txt\")  ←  log.txt",
+      "example: path.file_name(\"log.txt\")  ←  log.txt",
+      "example: path.file_name(\"data/\") == nil  ←  true"
      ],
      "line": 41
     },
@@ -5887,9 +6028,9 @@
      "doc": [
       "The directory: what comes before the last \"/\", nil when the path holds no separator (since",
       "0.12.0; it used to be the empty string), and \"/\" for a path at the root.",
-      "example: dir_name(\"data/2026/log.txt\")  ←  data/2026",
-      "example: dir_name(\"/log.txt\")  ←  /",
-      "example: dir_name(\"log.txt\") == nil  ←  true"
+      "example: path.dir_name(\"data/2026/log.txt\")  ←  data/2026",
+      "example: path.dir_name(\"/log.txt\")  ←  /",
+      "example: path.dir_name(\"log.txt\") == nil  ←  true"
      ],
      "line": 52
     },
@@ -5911,9 +6052,9 @@
       "The file name's extension with its dot: from the last \".\" in the last part; nil when that part",
       "holds no dot, or the dot is its first character (a hidden file such as .bashrc), or the path ends",
       "in a separator (since 0.12.0; it used to be the empty string).",
-      "example: extension(\"images/trip.png\")  ←  .png",
-      "example: extension(\"backup.tar.gz\")  ←  .gz",
-      "example: extension(\".bashrc\") == nil  ←  true"
+      "example: path.extension(\"images/trip.png\")  ←  .png",
+      "example: path.extension(\"backup.tar.gz\")  ←  .gz",
+      "example: path.extension(\".bashrc\") == nil  ←  true"
      ],
      "line": 66
     }
@@ -5943,7 +6084,7 @@
      "doc": [
       "Fixes the generator's seed: what is drawn after it is one known sequence for that seed. Call it",
       "once at the start of the program for results that repeat.",
-      "usage: seed(42)"
+      "usage: random.seed(42)"
      ],
      "line": 17
     },
@@ -5971,7 +6112,7 @@
       "`from_` greater than `to` is a runtime error.",
       "(Unlike range(from_, to), which excludes its end: for a random index in a list write",
       "randint(0, len(items) - 1).)",
-      "example: randint(5, 5)  ←  5"
+      "example: random.randint(5, 5)  ←  5"
      ],
      "line": 25
     },
@@ -5986,7 +6127,7 @@
      "doc": [
       "A random fraction greater than or equal to 0 and less than 1, with the full precision of the",
       "fraction (53 bits).",
-      "example: float() < 1.0  ←  true"
+      "example: random.float() < 1.0  ←  true"
      ],
      "line": 33
     }

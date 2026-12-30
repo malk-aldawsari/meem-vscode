@@ -9,8 +9,8 @@ func main():
     greetings list[Greeting] = [Greeting("Hello", 1), Greeting("مرحبا", 2)]
     loop g in greetings:
         loop i in range(0, g.times):
-            print(g.text, ", Meem!")
+            print(g.text + ", Meem!")
     /* write a marker for the test */
     err = fs.write_file("result.txt", "ran ok")
     if err != nil:
-        print("could not write: ", err)
+        print("could not write:", err)

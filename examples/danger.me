@@ -1,0 +1,12 @@
+/// What the compiler cannot follow is written inside `danger`: C functions, pointers and allocators.
+extern func strlen(text c_str) i64
+
+func main():
+    danger:
+        memory = arena(default)
+        closure reset(memory) // all that comes from it goes back at once
+        print("bytes, counted by C:", strlen(c_str("Meem", memory)))
+
+        numbers = list_of([1, 2], memory)
+        append(numbers, 3)
+        print(numbers)

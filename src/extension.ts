@@ -4,6 +4,8 @@ import { CompilerManager } from "./compiler";
 import { CompilerUpdater } from "./compilerUpdate";
 import { Checker } from "./diagnostics";
 import { registerFeatures } from "./features";
+import { MigrationNotice } from "./migration";
+import { quickFixes } from "./quickFixes";
 import { SelfUpdater } from "./selfUpdate";
 import { LanguageService } from "./service";
 import { CompilerStatus } from "./statusBar";
@@ -43,6 +45,7 @@ export interface MeemApi {
   updater: SelfUpdater;
   compilerUpdater: CompilerUpdater;
   status: CompilerStatus;
+  migration: MigrationNotice;
   /** The last command line sent to the terminal (for tests). */
   lastCommandLine(): string | undefined;
 }
@@ -54,6 +57,7 @@ export function activate(context: vscode.ExtensionContext): MeemApi {
   const updater = new SelfUpdater(context, log);
   const compilerUpdater = new CompilerUpdater(compilers, log);
   const status = new CompilerStatus(compilers);
+  const migration = new MigrationNotice(context.globalState);
   let last: string | undefined;
 
   const send = async (uri: vscode.Uri | undefined, kind: "run" | "build") => {
@@ -82,12 +86,15 @@ export function activate(context: vscode.ExtensionContext): MeemApi {
 
   context.subscriptions.push(
     log,
-    new Checker(compilers, language, log),
+    new Checker(compilers, language, migration, log),
     language,
     updater,
     compilerUpdater,
     status,
     ...registerFeatures(language, compilers),
+    vscode.languages.registerCodeActionsProvider({ language: "meem", scheme: "file" }, quickFixes, {
+      providedCodeActionKinds: [vscode.CodeActionKind.QuickFix],
+    }),
     vscode.commands.registerCommand("meem.run", (uri?: vscode.Uri) => send(uri, "run")),
     vscode.commands.registerCommand("meem.build", (uri?: vscode.Uri) => send(uri, "build")),
     vscode.commands.registerCommand("meem.installCompiler", () => compilers.installCommand()),
@@ -115,7 +122,7 @@ export function activate(context: vscode.ExtensionContext): MeemApi {
 
   updater.start();
 
-  return { compilers, language, updater, compilerUpdater, status, lastCommandLine: () => last };
+  return { compilers, language, updater, compilerUpdater, status, migration, lastCommandLine: () => last };
 }
 
 export function deactivate(): void {

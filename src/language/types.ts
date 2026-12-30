@@ -93,6 +93,11 @@ export function substitute(type: Type, map: Map<string, Type>): Type {
   }
 }
 
+/** A `dynlist` can be given where a `list` is read, and a `dynmap` where a `map` is. */
+export function fits(wanted: string, actual: string): boolean {
+  return wanted === actual || (wanted === "list" && actual === "dynlist") || (wanted === "map" && actual === "dynmap");
+}
+
 /** Learns what the type parameters in `pattern` stand for from an actual type. */
 export function unify(pattern: Type, actual: Type | undefined, params: string[], map: Map<string, Type>): void {
   if (!actual) {
@@ -106,7 +111,7 @@ export function unify(pattern: Type, actual: Type | undefined, params: string[],
   }
   if (pattern.k === "optional") {
     unify(pattern.of, strip(actual), params, map);
-  } else if (pattern.k === "name" && actual.k === "name" && pattern.name === actual.name) {
+  } else if (pattern.k === "name" && actual.k === "name" && fits(pattern.name, actual.name)) {
     pattern.args.forEach((a, i) => unify(a, actual.args[i], params, map));
   } else if (pattern.k === "tuple" && actual.k === "tuple") {
     pattern.items.forEach((t, i) => unify(t, actual.items[i], params, map));

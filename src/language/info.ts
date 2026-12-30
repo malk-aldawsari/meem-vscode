@@ -59,6 +59,11 @@ export interface LanguageInfo {
   modules: Record<string, ListedModule>;
 }
 
+/** From 0.22 on, what a module offers is always written with the module's name: `math.sqrt`. */
+export function alwaysQualified(info: LanguageInfo): boolean {
+  return info.keywords.some((k) => k.word === "not");
+}
+
 /** Fills what a compiler before contract 4 does not say from what is known of a newer one. */
 export function completed(info: LanguageInfo, known: LanguageInfo): LanguageInfo {
   return {
