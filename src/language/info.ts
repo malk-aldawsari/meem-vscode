@@ -64,6 +64,11 @@ export function alwaysQualified(info: LanguageInfo): boolean {
   return info.keywords.some((k) => k.word === "not");
 }
 
+/** From 0.23 on, a file shows the others only what has `pub` before it. */
+export function showsOnlyPub(info: LanguageInfo): boolean {
+  return info.keywords.some((k) => k.word === "pub");
+}
+
 /** Fills what a compiler before contract 4 does not say from what is known of a newer one. */
 export function completed(info: LanguageInfo, known: LanguageInfo): LanguageInfo {
   return {

@@ -4,7 +4,7 @@ import { CompilerManager } from "./compiler";
 import { CompilerUpdater } from "./compilerUpdate";
 import { Checker } from "./diagnostics";
 import { registerFeatures } from "./features";
-import { MigrationNotice } from "./migration";
+import { MigrationNotice, Migrator } from "./migration";
 import { quickFixes } from "./quickFixes";
 import { SelfUpdater } from "./selfUpdate";
 import { LanguageService } from "./service";
@@ -46,6 +46,7 @@ export interface MeemApi {
   compilerUpdater: CompilerUpdater;
   status: CompilerStatus;
   migration: MigrationNotice;
+  migrator: Migrator;
   /** The last command line sent to the terminal (for tests). */
   lastCommandLine(): string | undefined;
 }
@@ -58,6 +59,7 @@ export function activate(context: vscode.ExtensionContext): MeemApi {
   const compilerUpdater = new CompilerUpdater(compilers, log);
   const status = new CompilerStatus(compilers, compilerUpdater);
   const migration = new MigrationNotice(context.globalState);
+  const migrator = new Migrator(compilers, log);
   let last: string | undefined;
 
   const send = async (uri: vscode.Uri | undefined, kind: "run" | "build") => {
@@ -86,7 +88,8 @@ export function activate(context: vscode.ExtensionContext): MeemApi {
 
   context.subscriptions.push(
     log,
-    new Checker(compilers, language, migration, log),
+    migrator,
+    new Checker(compilers, language, migration, migrator, log),
     language,
     updater,
     compilerUpdater,
@@ -97,6 +100,7 @@ export function activate(context: vscode.ExtensionContext): MeemApi {
     }),
     vscode.commands.registerCommand("meem.run", (uri?: vscode.Uri) => send(uri, "run")),
     vscode.commands.registerCommand("meem.build", (uri?: vscode.Uri) => send(uri, "build")),
+    vscode.commands.registerCommand("meem.migrateFile", (uri?: vscode.Uri) => migrator.run(uri)),
     vscode.commands.registerCommand("meem.installCompiler", () => compilerUpdater.command()),
     vscode.commands.registerCommand("meem.showCompilerVersion", async () => {
       const compiler = await compilers.resolve();
@@ -122,7 +126,7 @@ export function activate(context: vscode.ExtensionContext): MeemApi {
 
   updater.start();
 
-  return { compilers, language, updater, compilerUpdater, status, migration, lastCommandLine: () => last };
+  return { compilers, language, updater, compilerUpdater, status, migration, migrator, lastCommandLine: () => last };
 }
 
 export function deactivate(): void {

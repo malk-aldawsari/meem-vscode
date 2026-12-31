@@ -2,7 +2,7 @@
 import * as path from "path";
 import { Binding, bind } from "./binder";
 import { FileDecls, ImportDecl, parseFile, Sym } from "./declarations";
-import { alwaysQualified, Builtin, LanguageInfo, stubSource } from "./info";
+import { alwaysQualified, Builtin, LanguageInfo, showsOnlyPub, stubSource } from "./info";
 import { NameType, Type } from "./types";
 
 export interface Host {
@@ -154,7 +154,13 @@ export class Project {
 
   /** A module's public names. */
   exports(file: string): Sym[] {
-    return (this.decls(file)?.symbols ?? []).filter((s) => !s.isPrivate && s.kind !== "error");
+    return (this.decls(file)?.symbols ?? []).filter((s) => s.kind !== "error" && this.shown(s));
+  }
+
+  /** Whether the files that import its file see a top-level name. */
+  private shown(s: Sym): boolean {
+    // The compiler lists only what a standard module shows.
+    return this.isStub(s.file) || (showsOnlyPub(this.info) ? !!s.isPublic : !s.isPrivate);
   }
 
   module(file: string, name: string): Sym | undefined {
@@ -200,9 +206,14 @@ export class Project {
     return this.builtins.get(name);
   }
 
-  /** Errors are program-wide: those declared in the file or in anything it imports. */
+  /** The errors a file can name: its own, those that what it imports shows, and the standard ones. Before 0.23 they were program-wide. */
   errorsOf(file: string): Sym[] {
     const out: Sym[] = [];
+    if (showsOnlyPub(this.info)) {
+      const errors = (f: string) => this.decls(f)?.symbols.filter((s) => s.kind === "error") ?? [];
+      const imported = (this.decls(file)?.imports ?? []).flatMap((i) => this.importedFile(file, i) ?? []);
+      return [...errors(file), ...imported.flatMap(errors).filter((s) => this.shown(s)), ...this.errors];
+    }
     for (const f of this.closure(file)) {
       out.push(...(this.decls(f)?.symbols.filter((s) => s.kind === "error") ?? []));
     }

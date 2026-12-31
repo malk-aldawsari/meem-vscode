@@ -1,5 +1,5 @@
 {
- "compiler": "0.22.0",
+ "compiler": "0.23.0",
  "features": [
   "check",
   "json",
@@ -69,7 +69,13 @@
   "symbols",
   "check-library",
   "builtin-signatures",
-  "standard-errors"
+  "standard-errors",
+  "try-iferr",
+  "error-text",
+  "pub",
+  "grouped-parameters",
+  "value-or-error-return",
+  "strict-parse"
  ],
  "keywords": [
   {
@@ -176,7 +182,7 @@
    "aliases": [],
    "kind": "jump",
    "role": "defer",
-   "description": "defer a call or an assignment to the exit of the block (its end, or return or stop or skip):  closure free(p)",
+   "description": "defer a call or an assignment to the exit of the block (its end, or return or stop or skip):  closure _ = fs.close(w)   . lists, maps and texts need none: they are freed by themselves",
    "opens_block": false,
    "contextual": false
   },
@@ -185,26 +191,26 @@
    "aliases": [],
    "kind": "declaration",
    "role": "error_value",
-   "description": "an error value:  error.NotFound  (and 'error?' as the last return type of a function that may fail:  func f() (i64, error?))",
+   "description": "an error value:  error.NotFound   or with a text:  error.NotFound(\"no user named \" + name)  . and 'error?' is the last return type of a function that may fail:  func f() (i64, error?)",
    "opens_block": false,
    "contextual": false
   },
   {
-   "word": "from",
+   "word": "try",
    "aliases": [],
    "kind": "control",
-   "role": "error_cause",
-   "description": "the error's cause (since 0.11.0):  return error.name from e   (the earlier error is kept and printed after it)",
+   "role": "try",
+   "description": "before a call that may fail: when it fails, this function returns the same error:  x = try f()   try f()   return try f()   (since 0.23.0)",
    "opens_block": false,
    "contextual": false
   },
   {
-   "word": "with",
+   "word": "iferr",
    "aliases": [],
    "kind": "control",
-   "role": "error_message",
-   "description": "the error's message (since 0.11.0):  return error.name with \"detail\", value   (the values are print's arguments)",
-   "opens_block": false,
+   "role": "error_handler",
+   "description": "after a call that may fail: a block for the failure, with the error in err. it leaves, or gives every name on the left a value:  x = f() iferr:   (since 0.23.0)",
+   "opens_block": true,
    "contextual": false
   },
   {
@@ -325,20 +331,20 @@
    "contextual": false
   },
   {
-   "word": "private",
+   "word": "pub",
    "aliases": [],
    "kind": "declaration",
-   "role": "private_modifier",
-   "description": "before a function, a struct or a const: whoever imports the file does not see it:  private func helper(...)",
+   "role": "public_modifier",
+   "description": "before a definition: the files that import this one see it. with no pub it belongs to its file alone:  pub func area(s Shape) f64:   pub struct   pub enum   pub const   pub errors:   (since 0.23.0)",
    "opens_block": false,
-   "contextual": false
+   "contextual": true
   },
   {
    "word": "dynlist",
    "aliases": [],
    "kind": "value",
    "role": "dynamic_list",
-   "description": "a list that changes:  q = dynlist(1, 2)   and an empty one names its type:  dynlist[str]()  . its one owner frees it:  closure free(q)   (since 0.22.0)",
+   "description": "a list that changes:  q = dynlist(1, 2)   and an empty one names its type:  dynlist[str]()  . it has one owner and is freed by itself; free(q) is optional, to give the memory back sooner   (since 0.22.0)",
    "opens_block": false,
    "contextual": true
   },
@@ -347,7 +353,7 @@
    "aliases": [],
    "kind": "value",
    "role": "dynamic_map",
-   "description": "a map that changes:  m = dynmap(\"a\": 1)   and an empty one names its types:  dynmap[str, i64]()   (since 0.22.0)",
+   "description": "a map that changes:  m = dynmap(\"a\": 1)   and an empty one names its types:  dynmap[str, i64]()  . it has one owner and is freed by itself; free(m) is optional, to give the memory back sooner   (since 0.22.0)",
    "opens_block": false,
    "contextual": true
   },
@@ -807,7 +813,7 @@
     "read_line"
    ],
    "usage": "read_line()   or   read_line(\"message\", value, ...)",
-   "summary": "reads a line from the user's input (after showing an optional message); nil at the end of the input (str? since 0.11.0, it used to be an empty string indistinguishable from an empty line)",
+   "summary": "reads a line from the user's input (after showing an optional message, its values with a space between them as print does); nil at the end of the input (str? since 0.11.0, it used to be an empty string indistinguishable from an empty line)",
    "min_args": 0,
    "max_args": null,
    "signatures": [
@@ -841,7 +847,7 @@
    "name": "parse",
    "aliases": [],
    "usage": "parse(text, type)",
-   "summary": "reads the text as a number of the written type (i64, u8, f64...) and returns (type, error?): error.InvalidFormat for text that is not a number, and error.OutOfRange for a number that does not fit in it",
+   "summary": "reads the whole text as a number of the written type (i64, u8, f64...) and returns (type, error?): error.InvalidFormat for text that is not a number, and error.OutOfRange for a number that does not fit in it. An integer is digits 0-9, with '-' before them if it is negative. A fraction is the same, then '.' and digits if there are any, then 'e' and a whole exponent if there is one; and inf, -inf and nan. No spaces and no '+' at the start: trim(text) removes the spaces (since 0.23.0)",
    "min_args": 2,
    "max_args": 2,
    "signatures": [
@@ -1101,7 +1107,7 @@
    "name": "remove",
    "aliases": [],
    "usage": "remove(map, key)   or   remove(list, index)",
-   "summary": "removes a key from the map and returns its value (since 0.13.0; a runtime error when it is not there, and the value is yours), or the item at that index from the list (outside it is a runtime error)",
+   "summary": "takes a key's value out of the map, or the item at that index out of the list (since 0.22.1), and returns it: it is yours, with no copy. A key that is not there, or an index outside the list, is a runtime error. The result may be left unused",
    "min_args": 2,
    "max_args": 2,
    "signatures": [
@@ -1138,7 +1144,7 @@
      ]
     },
     {
-     "label": "remove(items dynlist[T], index i64)",
+     "label": "remove(items dynlist[T], index i64) T",
      "params": [
       {
        "name": "items",
@@ -1157,7 +1163,7 @@
        "ref": false
       }
      ],
-     "returns": null,
+     "returns": "T",
      "type_params": [
       {
        "name": "T",
@@ -2894,12 +2900,12 @@
    "name": "message",
    "aliases": [],
    "usage": "message(e[, allocator])",
-   "summary": "a copy of the error's message (what followed 'with' when it was made) as text from the allocator, or nil when it has no message or its context was overwritten (since 0.12.0; it used to be an empty string). An empty message is nil too",
+   "summary": "the text of the error (what was between the brackets when it was made: error.BadLine(\"the text\")); an error with no text gives its name, as error_name does. Always a str (since 0.22.1), and right however many errors were made since (0.23.0)",
    "min_args": 1,
    "max_args": 1,
    "signatures": [
     {
-     "label": "message(e error[, a allocator]) str?",
+     "label": "message(e error[, a allocator]) str",
      "params": [
       {
        "name": "e",
@@ -2918,40 +2924,11 @@
        "ref": false
       }
      ],
-     "returns": "str?",
+     "returns": "str",
      "type_params": []
     }
    ],
-   "returns": "str?",
-   "reserved": false,
-   "loop_only": false,
-   "type_args": []
-  },
-  {
-   "name": "cause",
-   "aliases": [],
-   "usage": "cause(e)",
-   "summary": "the earlier error that caused this one (after \"from\" when it was made), or nil",
-   "min_args": 1,
-   "max_args": 1,
-   "signatures": [
-    {
-     "label": "cause(e error) error?",
-     "params": [
-      {
-       "name": "e",
-       "type": "error",
-       "kind": "value",
-       "optional": false,
-       "variadic": false,
-       "ref": false
-      }
-     ],
-     "returns": "error?",
-     "type_params": []
-    }
-   ],
-   "returns": "error?",
+   "returns": "str",
    "reserved": false,
    "loop_only": false,
    "type_args": []
@@ -2989,7 +2966,7 @@
    "name": "error_name",
    "aliases": [],
    "usage": "error_name(e)",
-   "summary": "the error's name alone as text (without its message and cause), with no allocation: for a map key or a comparison",
+   "summary": "the error's name alone as text (without its text), with no allocation: for a map key or a comparison",
    "min_args": 1,
    "max_args": 1,
    "signatures": [
@@ -3400,17 +3377,17 @@
   {
    "name": "swap",
    "aliases": [],
-   "usage": "swap(&list, i, j)",
+   "usage": "swap(list, i, j)",
    "summary": "exchanges two items of a dynlist in place, with no copy; an index out of bounds is a runtime error (since 0.22.0)",
    "min_args": 3,
    "max_args": 3,
    "signatures": [
     {
-     "label": "swap(items &dynlist[T], i i64, j i64)",
+     "label": "swap(items dynlist[T], i i64, j i64)",
      "params": [
       {
        "name": "items",
-       "type": "&dynlist[T]",
+       "type": "dynlist[T]",
        "kind": "value",
        "optional": false,
        "variadic": false,
@@ -4032,7 +4009,7 @@
       "The top of the stack without taking it, or nil.",
       "example: collections.top(collections.stack_of([1, 2, 3]))  ←  3"
      ],
-     "line": 58
+     "line": 56
     },
     {
      "name": "stack_len",
@@ -4054,7 +4031,7 @@
       "How many items the stack holds.",
       "example: collections.stack_len(collections.stack_of([5]))  ←  1"
      ],
-     "line": 65
+     "line": 63
     },
     {
      "name": "push_back",
@@ -4081,7 +4058,7 @@
       "Puts `item` at the back of the queue.",
       "usage: q = collections.queue_of([1])  then  collections.push_back(&q, 2)  and its back becomes 2"
      ],
-     "line": 70
+     "line": 68
     },
     {
      "name": "pop_front",
@@ -4103,7 +4080,7 @@
       "Takes the front of the queue and returns it, or nil when the queue is empty.",
       "usage: q = collections.queue_of([1, 2])  then  collections.pop_front(&q)  gives 1  (nil when it is empty)"
      ],
-     "line": 75
+     "line": 73
     },
     {
      "name": "queue_len",
@@ -4125,7 +4102,7 @@
       "How many items the queue holds.",
       "example: collections.queue_len(collections.queue_of([5, 6]))  ←  2"
      ],
-     "line": 84
+     "line": 80
     },
     {
      "name": "set_add",
@@ -4152,7 +4129,7 @@
       "Adds `item` to the set (what is already there is not repeated).",
       "usage: s = collections.set_of([1])  then  collections.set_add(&s, 2)  and its length becomes 2"
      ],
-     "line": 89
+     "line": 85
     },
     {
      "name": "set_has",
@@ -4179,7 +4156,7 @@
       "Is `item` in the set?",
       "example: collections.set_has(collections.set_of([1, 2]), 2)  ←  true"
      ],
-     "line": 94
+     "line": 90
     },
     {
      "name": "set_remove",
@@ -4206,7 +4183,7 @@
       "Removes `item` if it is there; returns whether it was.",
       "usage: s = collections.set_of([1])  then  collections.set_remove(&s, 1)  gives true"
      ],
-     "line": 99
+     "line": 95
     },
     {
      "name": "set_len",
@@ -4228,7 +4205,7 @@
       "How many items the set holds.",
       "example: collections.set_len(collections.set_of([1, 1]))  ←  1"
      ],
-     "line": 107
+     "line": 103
     }
    ],
    "structs": [
@@ -4327,7 +4304,7 @@
       "directory), TooLarge (bigger than 1 GB), NotText (bytes that are not UTF-8, or a zero byte),",
       "OutOfMemory, SystemFailure. Line endings stay as they are in the file.",
       "The text comes from the allocator `a` if passed, otherwise from the default.",
-      "usage: text, err = fs.read_file(\"data.txt\")   then   if err != nil:  (or  text, _ = fs.read_file(...))"
+      "usage: text = try fs.read_file(\"data.txt\")"
      ],
      "line": 58
     },
@@ -4354,7 +4331,7 @@
       "Writes the text into the file: it creates it when it does not exist, and replaces all of its",
       "content when it does. It fails with: NotFound (a missing directory in the path),",
       "PermissionDenied, NotAFile, SystemFailure. It adds no newline at the end.",
-      "usage: err = fs.write_file(\"out.txt\", \"the first line\\n\")"
+      "usage: try fs.write_file(\"out.txt\", \"the first line\\n\")"
      ],
      "line": 93
     },
@@ -4380,9 +4357,9 @@
      "doc": [
       "Appends the text to the end of the file, and creates it when it does not exist. Its errors are",
       "those of write_file.",
-      "usage: err = fs.append_file(\"log.txt\", \"a new event\\n\")"
+      "usage: try fs.append_file(\"log.txt\", \"a new event\\n\")"
      ],
-     "line": 101
+     "line": 99
     },
     {
      "name": "file_exists",
@@ -4403,7 +4380,7 @@
       "directory, and when there is no permission to read it. It does not fail.",
       "example: fs.file_exists(\"/no/such/path/at/all\")  ←  false"
      ],
-     "line": 109
+     "line": 105
     },
     {
      "name": "read_lines",
@@ -4430,9 +4407,9 @@
       "removed whole: no \\r is left at the end of a line (since 0.8.0).",
       "Its errors are those of read_file. The list and its strings come from the allocator `a` if",
       "passed, otherwise from the default.",
-      "usage: items, err = fs.read_lines(\"data.txt\")   then   loop line in items:"
+      "usage: items = try fs.read_lines(\"data.txt\")   then   loop line in items:"
      ],
-     "line": 125
+     "line": 121
     },
     {
      "name": "list_dir",
@@ -4455,11 +4432,14 @@
      "summary": "The names of what is in the directory (files and directories) sorted by code point, without \".\"",
      "doc": [
       "The names of what is in the directory (files and directories) sorted by code point, without \".\"",
-      "and \"..\". It fails with: NotFound, PermissionDenied, NotADirectory, SystemFailure. The list and",
-      "its strings come from the allocator `a` if passed, otherwise from the default.",
-      "usage: items, err = fs.list_dir(\".\")   then   loop name in items:"
+      "and \"..\". It fails with: NotFound, PermissionDenied, NotADirectory, SystemFailure.",
+      "A name that is not UTF-8 text has the mark U+FFFD in the place of each byte that is not (since",
+      "0.22.1: a str is always UTF-8). No file opens by such a name, so skip it with",
+      "if contains(name, \"\\uFFFD\").",
+      "The list and its strings come from the allocator `a` if passed, otherwise from the default.",
+      "usage: items = try fs.list_dir(\".\")   then   loop name in items:"
      ],
-     "line": 150
+     "line": 147
     },
     {
      "name": "create_dir",
@@ -4478,9 +4458,9 @@
      "doc": [
       "Creates a directory (it does not create the ones above it). It fails with: AlreadyExists,",
       "NotFound (the one above it), PermissionDenied, NotADirectory, SystemFailure.",
-      "usage: err = fs.create_dir(\"out\")"
+      "usage: try fs.create_dir(\"out\")"
      ],
-     "line": 170
+     "line": 167
     },
     {
      "name": "remove_file",
@@ -4499,9 +4479,9 @@
      "doc": [
       "Removes a file (not a directory). It fails with: NotFound, PermissionDenied, NotAFile (a",
       "directory), SystemFailure.",
-      "usage: err = fs.remove_file(\"temp.txt\")"
+      "usage: try fs.remove_file(\"temp.txt\")"
      ],
-     "line": 178
+     "line": 175
     },
     {
      "name": "open_read",
@@ -4520,9 +4500,9 @@
      "doc": [
       "Opens the file for reading line by line or as bytes. It fails with: NotFound, PermissionDenied,",
       "SystemFailure (and the path is in the error).",
-      "usage: r, err = fs.open_read(\"data.csv\")  then  closure fs.close(r)"
+      "usage: r = try fs.open_read(\"data.csv\")  then  closure fs.close(r)"
      ],
-     "line": 279
+     "line": 276
     },
     {
      "name": "open_write",
@@ -4541,9 +4521,9 @@
      "doc": [
       "Opens the file for writing: it creates it, or empties it when it exists. It fails with: NotFound",
       "(a missing directory), PermissionDenied, NotAFile, SystemFailure.",
-      "usage: w, err = fs.open_write(\"out.txt\")  then  closure _ = fs.close(w)"
+      "usage: w = try fs.open_write(\"out.txt\")  then  closure _ = fs.close(w)"
      ],
-     "line": 289
+     "line": 286
     },
     {
      "name": "open_append",
@@ -4562,9 +4542,9 @@
      "doc": [
       "Opens the file to append to its end, and creates it when it does not exist. Its errors are those",
       "of open_write.",
-      "usage: log, err = fs.open_append(\"server.log\")  then  closure _ = fs.close(log)"
+      "usage: log = try fs.open_append(\"server.log\")  then  closure _ = fs.close(log)"
      ],
-     "line": 299
+     "line": 296
     },
     {
      "name": "stdin",
@@ -4577,9 +4557,9 @@
      "doc": [
       "The standard input as a reader. close does not close it, and the output shares print's own",
       "buffer so their order never mixes.",
-      "usage: line, err = fs.next_line(fs.stdin())"
+      "usage: line = try fs.next_line(fs.stdin())"
      ],
-     "line": 309
+     "line": 306
     },
     {
      "name": "stdout",
@@ -4591,9 +4571,9 @@
      "summary": "The standard output as a writer (print's own buffer).",
      "doc": [
       "The standard output as a writer (print's own buffer).",
-      "usage: err = fs.write_line(fs.stdout(), \"done\")"
+      "usage: try fs.write_line(fs.stdout(), \"done\")"
      ],
-     "line": 314
+     "line": 311
     },
     {
      "name": "stderr",
@@ -4605,9 +4585,9 @@
      "summary": "The standard error stream as a writer.",
      "doc": [
       "The standard error stream as a writer.",
-      "usage: err = fs.write_line(fs.stderr(), \"warning: \", detail)"
+      "usage: try fs.write_line(fs.stderr(), \"warning:\", detail)"
      ],
-     "line": 319
+     "line": 316
     },
     {
      "name": "next_line",
@@ -4632,9 +4612,9 @@
       "The next line without its \\n or \\r\\n, or nil at the end of the file; and a last line with no line",
       "ending is an ordinary line. It fails with: NotText (bytes that are not UTF-8, or a zero byte),",
       "TooLarge (longer than 1 GB), SystemFailure. The text comes from the allocator `a`, or the default.",
-      "usage:  line, err = fs.next_line(r)  then  if line == nil: stop"
+      "usage: line = try fs.next_line(r)  then  if line == nil: stop"
      ],
-     "line": 326
+     "line": 323
     },
     {
      "name": "close",
@@ -4657,7 +4637,7 @@
       "output and error are not closed (a writer is flushed).",
       "usage: closure fs.close(r)   or for a writer   closure _ = fs.close(w)"
      ],
-     "line": 357
+     "line": 354
     },
     {
      "name": "write",
@@ -4677,15 +4657,15 @@
      ],
      "returns": "error?",
      "extern": false,
-     "summary": "Writes the values into the file joined as concat joins them (strings, numbers, characters,",
+     "summary": "Writes the values into the file (strings, numbers, characters, booleans and enum members) with a",
      "doc": [
-      "Writes the values into the file joined as concat joins them (strings, numbers, characters,",
-      "booleans and enum members), with no separator between them. write_line adds \\n at the end. It",
-      "fails with: PermissionDenied, SystemFailure (a full disk, say, which may show up at a flush or a",
+      "Writes the values into the file (strings, numbers, characters, booleans and enum members) with a",
+      "space between them, as print does (since 0.22.1). To put nothing between them, join them with +",
+      "or concat. write_line adds \\n at the end. It fails with: PermissionDenied, SystemFailure (a full disk, say, which may show up at a flush or a",
       "close).",
-      "usage: err = fs.write(w, name, \",\", count, \"\\n\")   or   err = fs.write_line(w, \"total: \", total)"
+      "usage: try fs.write(w, name + \",\" + str(count) + \"\\n\")   or   try fs.write_line(w, \"total:\", total)"
      ],
-     "line": 376
+     "line": 373
     },
     {
      "name": "write_line",
@@ -4708,9 +4688,9 @@
      "summary": "write and then \\n at the end of the values.",
      "doc": [
       "write and then \\n at the end of the values.",
-      "usage: err = fs.write_line(w, \"total: \", total)"
+      "usage: try fs.write_line(w, \"total:\", total)"
      ],
-     "line": 384
+     "line": 381
     },
     {
      "name": "flush",
@@ -4729,13 +4709,13 @@
      "doc": [
       "Flushes the writer's buffer to the file now (so what was written is not lost if the program is",
       "killed afterwards). It fails with: SystemFailure.",
-      "usage: err = fs.flush(log)"
+      "usage: try fs.flush(log)"
      ],
-     "line": 395
+     "line": 388
     },
     {
      "name": "read_bytes",
-     "usage": "read_bytes(r Reader, bytes slice[byte])",
+     "usage": "read_bytes(r Reader, count i64, a allocator)",
      "type_params": [],
      "params": [
       {
@@ -4744,24 +4724,30 @@
        "ref": false
       },
       {
-       "name": "bytes",
-       "type": "slice[byte]",
+       "name": "count",
+       "type": "i64",
+       "ref": false
+      },
+      {
+       "name": "a",
+       "type": "allocator",
        "ref": false
       }
      ],
-     "returns": "(i64, error?)",
+     "returns": "(dynlist[byte], error?)",
      "extern": false,
-     "summary": "Fills the slice from the file up to its length, and returns how much was read; 0 at the end of",
+     "summary": "The next bytes of the file, `count` of them or fewer when fewer are left; an empty list at the end",
      "doc": [
-      "Fills the slice from the file up to its length, and returns how much was read; 0 at the end of",
-      "the file. It fails with: SystemFailure.",
-      "usage: block = alloc(byte, 65536)  then, err = fs.read_bytes(r, block)"
+      "The next bytes of the file, `count` of them or fewer when fewer are left; an empty list at the end",
+      "of the file. `count` is between 1 and 1073741824 (since 0.22.1). It fails with: SystemFailure.",
+      "Inside danger a slice in the place of `count` is filled, and how much was read is returned.",
+      "usage: block = try fs.read_bytes(r, 65536)   then   if len(block) == 0: stop"
      ],
-     "line": 403
+     "line": 397
     },
     {
      "name": "write_bytes",
-     "usage": "write_bytes(w Writer, bytes slice[byte])",
+     "usage": "write_bytes(w Writer, bytes list[byte])",
      "type_params": [],
      "params": [
       {
@@ -4771,19 +4757,19 @@
       },
       {
        "name": "bytes",
-       "type": "slice[byte]",
+       "type": "list[byte]",
        "ref": false
       }
      ],
      "returns": "error?",
      "extern": false,
-     "summary": "Writes the whole slice (and a part of it with chunk). It fails with: PermissionDenied,",
+     "summary": "Writes all the bytes of the list (or of a slice, inside danger). It fails with: PermissionDenied,",
      "doc": [
-      "Writes the whole slice (and a part of it with chunk). It fails with: PermissionDenied,",
+      "Writes all the bytes of the list (or of a slice, inside danger). It fails with: PermissionDenied,",
       "SystemFailure.",
-      "usage: err = fs.write_bytes(w, chunk(block, 0, n))"
+      "usage: try fs.write_bytes(w, block)"
      ],
-     "line": 414
+     "line": 420
     },
     {
      "name": "seek",
@@ -4807,9 +4793,9 @@
      "doc": [
       "Moves the reading position to the byte numbered `offset` from the start of the file, and",
       "position(r) is where it is now. Both fail with: SystemFailure.",
-      "usage: err = fs.seek(r, 8)"
+      "usage: try fs.seek(r, 8)"
      ],
-     "line": 423
+     "line": 435
     },
     {
      "name": "position",
@@ -4827,9 +4813,9 @@
      "summary": "The reading position now, in bytes from the start of the file.",
      "doc": [
       "The reading position now, in bytes from the start of the file.",
-      "usage: at, err = fs.position(r)"
+      "usage: at = try fs.position(r)"
      ],
-     "line": 430
+     "line": 442
     },
     {
      "name": "read_file_bytes",
@@ -4847,20 +4833,19 @@
        "ref": false
       }
      ],
-     "returns": "(slice[byte], error?)",
+     "returns": "(dynlist[byte], error?)",
      "extern": false,
      "summary": "The whole file as bytes, with no UTF-8 check (for images and binary files). It fails as read_file",
      "doc": [
       "The whole file as bytes, with no UTF-8 check (for images and binary files). It fails as read_file",
-      "does, except NotText. The slice comes from the allocator `a`, or the default, and the caller",
-      "frees it with free(bytes[, a]).",
-      "usage: b, err = fs.read_file_bytes(\"image.png\")  then  closure free(b)"
+      "does, except NotText. Since 0.22.1 it gives a dynlist, which is freed by itself (it was a slice).",
+      "usage: b = try fs.read_file_bytes(\"image.png\")   then   b[0]"
      ],
-     "line": 441
+     "line": 452
     },
     {
      "name": "write_file_bytes",
-     "usage": "write_file_bytes(path str, bytes slice[byte])",
+     "usage": "write_file_bytes(path str, bytes list[byte])",
      "type_params": [],
      "params": [
       {
@@ -4870,19 +4855,19 @@
       },
       {
        "name": "bytes",
-       "type": "slice[byte]",
+       "type": "list[byte]",
        "ref": false
       }
      ],
      "returns": "error?",
      "extern": false,
-     "summary": "Writes the slice into the file: it creates it or replaces its content. Its errors are those of",
+     "summary": "Writes the bytes into the file: it creates it or replaces its content (a list, or a slice inside",
      "doc": [
-      "Writes the slice into the file: it creates it or replaces its content. Its errors are those of",
-      "write_file.",
-      "usage: err = fs.write_file_bytes(\"out.bin\", bytes)"
+      "Writes the bytes into the file: it creates it or replaces its content (a list, or a slice inside",
+      "danger). Its errors are those of write_file.",
+      "usage: try fs.write_file_bytes(\"out.bin\", bytes)"
      ],
-     "line": 467
+     "line": 477
     }
    ],
    "structs": [
@@ -4896,16 +4881,16 @@
        "has_default": false,
        "summary": "",
        "doc": [],
-       "line": 213
+       "line": 210
       }
      ],
      "summary": "A file open for reading (from open_read or stdin()). It is closed with close(r), and better with",
      "doc": [
       "A file open for reading (from open_read or stdin()). It is closed with close(r), and better with",
       "closure fs.close(r) right after opening it.",
-      "usage: r, err = fs.open_read(\"data.txt\")"
+      "usage: r = try fs.open_read(\"data.txt\")"
      ],
-     "line": 212
+     "line": 209
     },
     {
      "name": "Writer",
@@ -4917,16 +4902,16 @@
        "has_default": false,
        "summary": "",
        "doc": [],
-       "line": 219
+       "line": 216
       }
      ],
      "summary": "A file open for writing (from open_write or open_append or stdout() or stderr()). close(w)",
      "doc": [
       "A file open for writing (from open_write or open_append or stdout() or stderr()). close(w)",
       "flushes what is left and may fail.",
-      "usage: w, err = fs.open_write(\"out.txt\")"
+      "usage: w = try fs.open_write(\"out.txt\")"
      ],
-     "line": 218
+     "line": 215
     }
    ],
    "enums": [],
@@ -5723,9 +5708,11 @@
       "the allocator `a` if passed, otherwise from the default.",
       "In a direct run they are what follows \"--\":  meem run program.me -- a b   and in a built file:",
       "./program a b",
+      "An argument that is not UTF-8 text ends the program with a runtime error (since 0.22.1: a str",
+      "always is UTF-8).",
       "example: len(os.args())  ←  0"
      ],
-     "line": 54
+     "line": 56
     },
     {
      "name": "env",
@@ -5744,10 +5731,11 @@
      "doc": [
       "The value of an environment variable, or nil when it is not defined. A variable defined with an",
       "empty value gives an empty string, not nil.",
-      "The string is a view over the process's own environment (not copied, not freed).",
+      "The string is a view over the process's own environment (not copied, not freed). A value that is",
+      "not UTF-8 text ends the program with a runtime error (since 0.22.1).",
       "example: os.env(\"NO_SUCH_VARIABLE_AT_ALL\") == nil  ←  true"
      ],
-     "line": 62
+     "line": 69
     },
     {
      "name": "exit",
@@ -5769,7 +5757,7 @@
       "Everything printed before it is written out. A --debug-mem report is not printed after such an end.",
       "usage: os.exit(2)"
      ],
-     "line": 70
+     "line": 80
     },
     {
      "name": "time",
@@ -5784,7 +5772,7 @@
       "be adjusted and jump, so to measure a duration use monotonic.",
       "example: os.time() > 1700000000.0  ←  true"
      ],
-     "line": 78
+     "line": 88
     },
     {
      "name": "monotonic",
@@ -5800,7 +5788,7 @@
       "between two readings:  start = monotonic()  then  monotonic() - start",
       "example: os.monotonic() >= 0.0  ←  true"
      ],
-     "line": 85
+     "line": 95
     },
     {
      "name": "now",
@@ -5815,7 +5803,7 @@
       "from the system setting). The Gregorian calendar.",
       "example: os.now().year >= 2026  ←  true"
      ],
-     "line": 91
+     "line": 101
     },
     {
      "name": "format_date",
@@ -5842,7 +5830,7 @@
       "the allocator `a` if passed, otherwise from the default.",
       "example: os.format_date(os.DateTime(2026, 3, 7, 9, 5, 0))  ←  2026-03-07T09:05:00"
      ],
-     "line": 110
+     "line": 120
     },
     {
      "name": "sleep",
@@ -5864,7 +5852,7 @@
       "it: what is left of it is waited out.",
       "usage: os.sleep(250)"
      ],
-     "line": 131
+     "line": 141
     },
     {
      "name": "last_error",
@@ -5880,9 +5868,9 @@
       "NotFound, PermissionDenied, AlreadyExists, NotAFile, NotADirectory, OutOfMemory, and anything",
       "else is SystemFailure. Call it right after an `extern` function failed, before any print or",
       "allocation (either may overwrite errno).",
-      "usage: f = fopen(path, \"r\")  then  if f == nil: return os.last_error() with \"fopen \", path"
+      "usage: f = fopen(path, \"r\")  then  if f == nil: return os.last_error()"
      ],
-     "line": 147
+     "line": 157
     }
    ],
    "structs": [

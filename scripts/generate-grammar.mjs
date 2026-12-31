@@ -102,6 +102,7 @@ const grammar = {
     { include: "#comments" },
     { include: "#strings" },
     { include: "#numbers" },
+    ...(kw.some((k) => k.word === "iferr") ? [{ include: "#error-block" }] : []),
     { include: "#function-definition" },
     { include: "#type-definition" },
     { include: "#keywords" },
@@ -156,6 +157,16 @@ const grammar = {
         { name: "constant.numeric.binary.meem", match: `${NOT_NAME_BEFORE}0[bB][01]+${NOT_NAME_AFTER}` },
         { name: "constant.numeric.float.meem", match: `${NOT_NAME_BEFORE}\\d+(?:\\.(?!\\.)\\d*(?:[eE][+-]?\\d+)?|[eE][+-]?\\d+)${NOT_NAME_AFTER}` },
         { name: "constant.numeric.integer.meem", match: `${NOT_NAME_BEFORE}\\d+${NOT_NAME_AFTER}` },
+      ],
+    },
+    // `x = f() iferr:` and the lines indented under it, where `err` is the error.
+    "error-block": {
+      name: "meta.block.iferr.meem",
+      begin: `^([ \\t]+)(?=\\S.*${NOT_NAME_BEFORE}iferr\\s*:)`,
+      while: "^(?=\\1[ \\t]+\\S|[ \\t]*$)",
+      patterns: [
+        { name: "variable.language.error.meem", match: `(?<![\\p{L}\\p{N}_.])err${NOT_NAME_AFTER}` },
+        { include: "$self" },
       ],
     },
     "function-definition": {

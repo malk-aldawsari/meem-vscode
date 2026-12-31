@@ -25,6 +25,7 @@ describe("the compiler's update at the start of the editor, from GitHub", functi
     const slow = path.join(workspace, "slow.me");
     const gate = path.join(workspace, "gate");
     const started = path.join(workspace, "started");
+    [gate, started].forEach((f) => fs.rmSync(f, { force: true })); // of the version tried before this one
     const loops = oldVersion.minor >= 20; // and `func main`
     const lines = [`_ = fs.write_file("${started}", "1")`, `${loops ? "loop" : "while"} ${oldVersion.minor >= 22 ? "not " : "!"}fs.file_exists("${gate}"):`, "    os.sleep(100)", `print("went on")`];
     fs.writeFileSync(slow, `import fs\nimport os\n\n${loops ? "func main():\n" : ""}${lines.map((l) => `${loops ? "    " : ""}${l}\n`).join("")}`);
@@ -52,7 +53,15 @@ describe("the compiler's update at the start of the editor, from GitHub", functi
       execFileSync("import", ["-window", "root", path.join(shots, `question-from-${old.version}.png`)]);
     }
     assert.strictEqual(state().version, safe.version, "nothing more without an answer");
-    if (safe.version === old.version) {
+    if (oldVersion.minor === 22) {
+      // Not now: the installed one goes on working, and the status bar has the update for later.
+      await vscode.commands.executeCommand("notifications.clearAll");
+      await sleep(2000);
+      assert.strictEqual(state().version, safe.version);
+      assert.strictEqual(execFileSync((await api.compilers.resolve(true))!.path, ["run", file], { encoding: "utf8" }).trim(), "hello 42");
+      assert.strictEqual(api.compilerUpdater.waiting(), waiting);
+      void vscode.commands.executeCommand(api.status.item.command as string);
+    } else if (safe.version === old.version) {
       // The question is the only message. One press, and time to see what it did: the next button is "Cancel".
       const began = () => api.compilers.updating !== undefined || state().version !== old.version;
       for (let i = 0; i < 8 && !began(); i++) {

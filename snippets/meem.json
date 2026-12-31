@@ -24,15 +24,25 @@
     "description": "Repeats as long as the condition is true",
     "body": ["loop ${1:condition}:", "    ${0:stop}"]
   },
-  "If error": {
-    "prefix": ["iferr", "if err"],
-    "description": "Handles an error returned by a call",
-    "body": ["if ${1:err} != nil:", "    ${0:print($1)}"]
+  "Handle an error": {
+    "prefix": ["iferr", "value iferr"],
+    "description": "Calls a function that may fail, and handles the error here; it is in err",
+    "body": ["${1:value} = ${2:parse(\"42\", i64)} iferr:", "    ${3:print(err)}", "    ${0:return}"]
   },
-  "Call that may fail": {
-    "prefix": ["valerr", "value, err"],
-    "description": "Calls a function that returns an error, and handles it",
-    "body": ["${1:value}, ${2:err} = ${3:parse(\"42\", i64)}", "if $2 != nil:", "    ${0:print($2)}"]
+  "Pass an error on": {
+    "prefix": "try",
+    "description": "Calls a function that may fail; when it does, this function returns the same error",
+    "body": ["${1:value} = try ${2:parse(\"42\", i64)}$0"]
+  },
+  "Function that may fail": {
+    "prefix": ["func error", "funcerr"],
+    "description": "A function that returns nothing, or an error",
+    "body": ["func ${1:check}(${2:n i64}) error?:", "    if ${3:n < 0}:", "        return error.${4:InvalidFormat}(${5:\"it is below zero\"})", "    ${0:print(\"ok\")}"]
+  },
+  "Public function": {
+    "prefix": ["pub func", "pub"],
+    "description": "A function that the files that import this one can call",
+    "body": ["pub func ${1:name}(${2:x i64}) ${3:i64}:", "    ${0:return x}"]
   },
   "Struct": {
     "prefix": "struct",

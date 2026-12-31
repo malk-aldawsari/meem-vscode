@@ -9,13 +9,13 @@ import { COMPILER, activate, at, closeAll, open, project, sleep, until, useCompi
 const shots = process.env.MEEM_SCREENSHOT_DIR;
 
 const SHAPES = `/// A point on the plane.
-struct Point:
+pub struct Point:
     x f64
     y f64
 
 /// The square of the distance between two points.
 /// Always zero or more.
-func distance(a Point, b Point) f64:
+pub func distance(a, b Point) f64:
     dx = a.x - b.x
     dy = a.y - b.y
     return (dx * dx + dy * dy)
@@ -26,18 +26,14 @@ import math
 import shapes
 
 func report(path str) error?:
-    text, err = fs.read_file(path)
-    if err != nil:
-        return err
+    text = try fs.read_file(path)
     print(text, len(text))
-    return nil
 
 func main():
     start = shapes.Point(0.0, 0.0)
     goal = shapes.Point(3.0, 4.0)
     print("distance:", math.sqrt(shapes.distance(start, goal)))
-    err = report("notes.txt")
-    if err != nil:
+    report("notes.txt") iferr:
         print("no notes:", err)
 `;
 
@@ -52,8 +48,7 @@ func main():
     loop g in greetings:
         loop i in range(0, g.times):
             print(g.text + ", Meem!")
-    err = fs.write_file("done.txt", "ok")
-    if err != nil:
+    fs.write_file("done.txt", "ok") iferr:
         print("could not write:", err)
 `;
 
@@ -149,7 +144,7 @@ func main():
   });
 
   it("completion", async () => {
-    const p = at(editor.document, "    return nil", 0, 0);
+    const p = at(editor.document, "len(text))\n", 0, 11);
     await editor.edit((e) => e.insert(p, "    fs.\n"));
     cursor(p.translate(0, 7));
     await vscode.commands.executeCommand("editor.action.triggerSuggest");
@@ -185,5 +180,19 @@ func main():
     await sleep(500);
     await vscode.commands.executeCommand("editor.action.showHover");
     await take("errors.png");
+  });
+
+  it("Migrate this file", async () => {
+    const api = await activate();
+    const old = "import fs\n\nfunc main():\n    text, err = fs.read_file(\"notes.txt\")\n    if err != nil:\n        print(\"no notes:\", err)\n        return\n    print(len(text))\n";
+    fs.writeFileSync(path.join(main, "notes.me"), old);
+    const { document } = await open(path.join(main, "notes.me"));
+    await until("the button", () => api.migrator.isMarked(document.fileName));
+    await sleep(500);
+    await vscode.commands.executeCommand("notifications.clearAll");
+    await vscode.commands.executeCommand("workbench.action.closePanel");
+    mouse("mousemove", 1304, 56); // the button, with its name
+    await sleep(1500);
+    await take("migrate.png");
   });
 });

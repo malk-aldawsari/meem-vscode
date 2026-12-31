@@ -6,7 +6,7 @@ import * as vscode from "vscode";
 import { isLibrary, runCheck } from "../../check";
 import { MigrationNotice, SHOWN } from "../../migration";
 import { moved } from "../../quickFixes";
-import { COMPILER, activate, closeAll, open, project, sleep, until, useCompiler } from "../helpers";
+import { COMPILER, activate, closeAll, hasIferr, open, project, sleep, until, useCompiler } from "../helpers";
 
 const errorsOf = (uri: vscode.Uri) => vscode.languages.getDiagnostics(uri).filter((d) => d.source === "meem");
 
@@ -18,7 +18,76 @@ interface Case {
   code: string;
   title: string;
   fixed: string;
+  /** The titles of the other fixes offered with it. */
+  others?: string[];
+  since23?: boolean;
 }
+
+const TRY = "Write 'try': pass the error to the caller";
+const IFERR = "Write 'iferr:': handle the error here";
+const load = (...lines: string[]) => `func load(name str) (i64, error?):\n${lines.map((l) => `    ${l}\n`).join("")}\n${main("print(load(\"1\"))").replace("print(load(\"1\"))", "n = load(\"1\") iferr:\n        return\n    print(n)")}`;
+
+const CASES23: Case[] = [
+  {
+    name: "E0670: try, in a function that may fail",
+    source: load("n i64 = parse(name, i64) // ب🌍", "return n"),
+    code: "E0670",
+    title: TRY,
+    others: [IFERR],
+    fixed: load("n i64 = try parse(name, i64) // ب🌍", "return n"),
+  },
+  {
+    name: "E0670: iferr:, in a function that may fail",
+    source: load("n = parse(name, i64) // ب🌍", "return n"),
+    code: "E0670",
+    title: IFERR,
+    others: [TRY],
+    fixed: load("n = parse(name, i64) iferr: // ب🌍", "    return err", "return n"),
+  },
+  {
+    name: "E0670: try before what is returned",
+    source: load("return parse(name, i64)"),
+    code: "E0670",
+    title: TRY,
+    fixed: load("return try parse(name, i64)"),
+  },
+  {
+    name: "E0670: iferr: for a call alone, of a module",
+    source: `import fs\n\n${main('fs.write_file("a", "b")', "print(1)")}`,
+    code: "E0670",
+    title: IFERR,
+    fixed: `import fs\n\n${main('fs.write_file("a", "b") iferr:', "    print(err)", "print(1)")}`,
+  },
+  {
+    name: "E0670: iferr: leaves a function that returns nothing",
+    source: main("if true:", "    n = parse(", '        "4", i64)', "    print(n)"),
+    code: "E0670",
+    title: IFERR,
+    fixed: main("if true:", "    n = parse(", '        "4", i64) iferr:', "        print(err)", "        return", "    print(n)"),
+  },
+  {
+    name: "E0670: iferr: gives the names a value in a function that must return one",
+    source: `func two() (i64, str, error?):\n    return 1, "a"\n\nfunc size() i64:\n    n, s = two()\n    return n + len(s)\n\n${main("print(size())")}`,
+    code: "E0670",
+    title: IFERR,
+    fixed: `func two() (i64, str, error?):\n    return 1, "a"\n\nfunc size() i64:\n    n, s = two() iferr:\n        print(err)\n        n = 0\n        s = ""\n    return n + len(s)\n\n${main("print(size())")}`,
+  },
+  {
+    name: "E0670 in a function that nothing calls, which has another number",
+    source: `func idle(name str) error?:\n    n = parse(name, i64)\n    print(n)\n\n${main("print(1)")}`,
+    code: "E0400",
+    title: TRY,
+    others: [IFERR],
+    fixed: `func idle(name str) error?:\n    n = try parse(name, i64)\n    print(n)\n\n${main("print(1)")}`,
+  },
+  {
+    name: "E0658: the & that a built-in does not take",
+    source: main("q = dynlist(1, 2)", "swap(&q, 0, 1)", "print(q)"),
+    code: "E0658",
+    title: "Remove the '&'",
+    fixed: main("q = dynlist(1, 2)", "swap(q, 0, 1)", "print(q)"),
+  },
+].map((c) => ({ ...c, since23: true }));
 
 const CASES: Case[] = [
   {
@@ -101,20 +170,24 @@ const CASES: Case[] = [
   const found = (uri: vscode.Uri, code: string) => until(code, () => errorsOf(uri).find((d) => d.code === code));
   const actions = async (uri: vscode.Uri, range: vscode.Range) =>
     (await vscode.commands.executeCommand<vscode.CodeAction[]>("vscode.executeCodeActionProvider", uri, range)).filter((a) =>
-      /^(Write copy|Make ')/.test(a.title)
+      /^(Write |Make '|Remove the)/.test(a.title)
     );
 
-  for (const c of CASES) {
-    it(`${c.name}: offered, not applied by itself, and accepted by the compiler`, async () => {
+  for (const c of [...CASES, ...CASES23]) {
+    it(`${c.name}: offered, not applied by itself, and accepted by the compiler`, async function () {
+      if (c.since23 && !hasIferr(await activate())) {
+        this.skip();
+      }
       const file = path.join(project({ "f.me": c.source }), "f.me");
       const { document } = await open(file);
       const d = await found(document.uri, c.code);
       const offered = await actions(document.uri, d.range);
-      assert.deepStrictEqual(offered.map((a) => a.title), [c.title]);
-      assert.ok(vscode.CodeActionKind.QuickFix.contains(offered[0].kind!));
-      assert.ok(!offered[0].isPreferred, "not a part of any automatic fix");
+      assert.deepStrictEqual(offered.map((a) => a.title).sort(), [c.title, ...(c.others ?? [])].sort());
+      const chosen = offered.find((a) => a.title === c.title)!;
+      assert.ok(vscode.CodeActionKind.QuickFix.contains(chosen.kind!));
+      assert.ok(offered.every((a) => !a.isPreferred), "not a part of any automatic fix");
       assert.strictEqual(document.getText(), c.source);
-      assert.ok(await vscode.workspace.applyEdit(offered[0].edit!));
+      assert.ok(await vscode.workspace.applyEdit(chosen.edit!));
       assert.strictEqual(document.getText(), c.fixed);
       await document.save();
       await until("no errors", () => errorsOf(document.uri).length === 0);
@@ -155,6 +228,52 @@ const CASES: Case[] = [
     const { document } = await open(path.join(project({ "n.me": source }), "n.me"));
     const d = await found(document.uri, "E0610");
     assert.deepStrictEqual(await actions(document.uri, d.range), []);
+  });
+
+  it("E0670: offers nothing where neither `try` nor `iferr:` can stand", async function () {
+    if (!hasIferr(await activate())) {
+      this.skip();
+    }
+    const source = main('print(parse("4", i64) + 1)', 'n, err = parse("5", i64)', "print(n, err)");
+    const { document } = await open(path.join(project({ "no.me": source }), "no.me"));
+    await found(document.uri, "E0670");
+    for (const d of errorsOf(document.uri).filter((x) => x.code === "E0670")) {
+      assert.deepStrictEqual((await actions(document.uri, d.range)).map((a) => a.title), [], d.message);
+    }
+  });
+
+  it("E0656, E0661, E0666: `pub` in the file that has the name, open or not", async function () {
+    if (!hasIferr(await activate())) {
+      this.skip();
+    }
+    const lib = "/// A box.\nstruct Box:\n    n i64\n\nerrors:\n    Full\n\nfunc area(b Box) i64:\n    return b.n\n";
+    const source = `import lib\n\nfunc f() error?:\n    return error.Full\n\n${main("f() iferr:", "    print(err)", "print(lib.area(lib.Box(2)))")}`;
+    const dir = project({ "m.me": source, "lib.me": lib });
+    const { document } = await open(path.join(dir, "m.me"));
+    await found(document.uri, "E0656");
+    const titles = new Set<string>();
+    for (const d of errorsOf(document.uri)) {
+      for (const a of await actions(document.uri, d.range)) {
+        if (!titles.has(a.title)) {
+          titles.add(a.title);
+          assert.ok(await vscode.workspace.applyEdit(a.edit!));
+        }
+      }
+    }
+    assert.deepStrictEqual([...titles].sort(), ["Write 'pub' before 'Box' in lib.me", "Write 'pub' before 'area' in lib.me", "Write 'pub' before errors: in lib.me"]);
+    const other = await vscode.workspace.openTextDocument(path.join(dir, "lib.me"));
+    assert.ok(other.isDirty && !document.isDirty);
+    assert.strictEqual(other.getText(), lib.replace("struct", "pub struct").replace("errors:", "pub errors:").replace("func area", "pub func area"));
+    await other.save();
+    await until("no errors", () => errorsOf(document.uri).length === 0);
+    // A name that is `pub` and names a type that is not, in one file.
+    const { document: one } = await open(path.join(project({ "one.me": lib.replace("func area", "pub func area") }), "one.me"));
+    const d = await found(one.uri, "E0666");
+    const [a] = await actions(one.uri, d.range);
+    assert.strictEqual(a.title, "Write 'pub' before 'Box'");
+    assert.ok(await vscode.workspace.applyEdit(a.edit!));
+    await one.save();
+    await until("no errors", () => errorsOf(one.uri).length === 0);
   });
 
   it("asks which one when two places on the line may be the move", async () => {
@@ -218,6 +337,25 @@ describe("the migration guide", function () {
     assert.strictEqual(messages.length, 2);
   });
 
+  it("does not come for a file that is newer than the compiler", async function () {
+    const api = await activate();
+    await useCompiler(COMPILER);
+    await api.language.ready;
+    if (!COMPILER || hasIferr(api)) {
+      this.skip(); // only with a compiler before 0.23
+    }
+    await api.migration.state.update(SHOWN, undefined);
+    try {
+      const { document } = await open(path.join(project({ "newer.me": main('n = parse("1", i64) iferr:', "    return", "print(n)") }), "newer.me"));
+      await until("its error", () => errorsOf(document.uri).length > 0);
+      await sleep(300);
+      assert.deepStrictEqual(messages.filter((m) => m.startsWith("newer.me")), []);
+      assert.ok(!api.migrator.isMarked(document.fileName));
+    } finally {
+      await useCompiler(undefined);
+    }
+  });
+
   it("comes for a file in the older syntax and not for a new one, and changes neither", async function () {
     const api = await activate();
     await useCompiler(COMPILER);
@@ -255,7 +393,7 @@ describe("the migration guide", function () {
       const api = await activate();
       await useCompiler(COMPILER);
       await api.language.ready;
-      const modern = !!api.language.project.builtin("swap");
+      const modern = hasIferr(api);
       await useCompiler(undefined);
       if (!modern) {
         this.skip();

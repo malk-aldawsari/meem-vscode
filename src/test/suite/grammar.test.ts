@@ -22,7 +22,7 @@ const SAMPLE = [
   "    loop i in range(0, 3):",
   "    marks = dynlist(17)",
   "    ages dynmap[str, i64] = dynmap()",
-  "    swap(&marks, 0, not_first)",
+  "    swap(marks, 0, not_first)",
   "    if not ready:",
   "        عدد = 3",
 ].join("\n");
@@ -96,5 +96,33 @@ describe("grammar (generated from meem --list-keywords --json)", () => {
     for (const t of line) {
       assert.ok(!t.scopes.some((s) => s.startsWith("keyword.control")), `${t.text}: ${t.scopes.join(" ")}`);
     }
+  });
+
+  it("the words of 0.23, and `err` only in the block of an `iferr`", async () => {
+    const source = [
+      "pub func load(folder, name str) (str, error?):",
+      "    err_count = err",
+      "    text = try fs.read_file(name) // iferr",
+      "    n = parse(text, i64) iferr:",
+      "        if n > 1:",
+      "            print(message(err), errno(err))",
+      "",
+      "        n = other.err + my_err",
+      "        return error.Bad(\"line \" + str(n))",
+      "    err = private + from + with",
+      "    return err",
+      "func after():",
+    ].join("\n");
+    const got = await tokenize(source);
+    const scope = (row: number, text: string) => got[row].find((t) => t.text.trim() === text)?.scopes.filter((s) => !s.startsWith("meta.")).pop();
+    assert.strictEqual(scope(0, "pub"), "storage.modifier.meem");
+    assert.strictEqual(scope(0, "load"), "entity.name.function.meem");
+    assert.strictEqual(scope(2, "try"), "keyword.control.meem");
+    assert.strictEqual(scope(3, "iferr"), "keyword.control.meem");
+    assert.strictEqual(scope(3, "i64"), "storage.type.primitive.meem");
+    const err = got.map((line) => line.filter((t) => t.scopes.includes("variable.language.error.meem")).length);
+    assert.deepStrictEqual(err, [0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0]);
+    assert.ok(got[9].every((t) => !t.scopes.some((x) => /keyword\.control|storage/.test(x))), "private, from and with are names now");
+    assert.ok(got[11].every((t) => !t.scopes.some((x) => x.startsWith("meta."))), "the block has ended");
   });
 });

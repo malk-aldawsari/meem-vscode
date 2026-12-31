@@ -1,24 +1,24 @@
 import * as assert from "assert";
 import * as path from "path";
 import * as vscode from "vscode";
-import { COMPILER, activate, at, closeAll, open, project, until, useCompiler } from "../helpers";
+import { COMPILER, activate, at, closeAll, dialect, hasIferr, open, project, until, useCompiler } from "../helpers";
 
 const LIB = `/// A point on the plane.
-struct Point:
+pub struct Point:
     x i64
     /// Grows downwards.
     y i64 = 0
 
-enum Shape:
+pub enum Shape:
     circle(radius f64)
     empty
 
 /// Moves a point.
 /// The caller's point changes.
-func move(p &Point, by i64):
+pub func move(p &Point, by i64):
     p.x = p.x + by
 
-func largest[T](a T, b T) T:
+pub func largest[T](a T, b T) T:
     if a > b:
         return a
     return b
@@ -30,6 +30,9 @@ import lib
 /// How many times.
 const TIMES = 3
 
+func both(left str, right str) str:
+    return left + right
+
 func apply(f func(i64, str) bool, n i64) bool:
     return f(n, "a")
 
@@ -40,12 +43,15 @@ func main():
     here = lib.Point(1, y = 2)
     lib.move(&here, TIMES)
     here.move(5)
-    text, err = fs.read_file("a.txt")
+    text = fs.read_file("a.txt") iferr:
+        print(err)
+        return
     big = lib.largest(1.5, 2.5)
     s = lib.Shape.circle(2.0)
     print("a, (b", len([1, 2]), text)
-    number, _ = parse("4", i64)
-    print(here.y, big, s, number, err)
+    number = parse("4", i64) iferr:
+        number = 0
+    print(here.y, big, s, number, both("a", "b"))
 `;
 
 (COMPILER ? describe : describe.skip)("signature help and hover", function () {
@@ -56,7 +62,7 @@ func main():
     const api = await activate();
     await useCompiler(COMPILER);
     await api.language.ready;
-    const dir = project({ "main.me": MAIN, "lib.me": LIB });
+    const dir = project({ "main.me": dialect(api, hasIferr(api) ? MAIN.replace("left str, right", "left, right") : MAIN), "lib.me": dialect(api, LIB) });
     doc = (await open(path.join(dir, "main.me"))).document;
   });
   after(async () => {
@@ -145,10 +151,10 @@ func main():
 
   it("hover shows the type of variables, parameters, fields and constants", async () => {
     assert.match(await hovers("here = "), /\bhere Point\b/);
-    assert.match(await hovers("text, err"), /\btext str\b/);
-    assert.match(await hovers("err = fs"), /\berr error\?/);
+    assert.match(await hovers("text"), /\btext str\b/);
+    assert.match(await hovers("err)"), /\berr error\b/);
     assert.match(await hovers("big = "), /\bbig f64\b/);
-    assert.match(await hovers("number, _"), /\bnumber i64\b/);
+    assert.match(await hovers("number"), /\bnumber i64\b/);
     assert.match(await hovers("n, \"a\"", 0, 0), /\bn i64\b/);
     const y = await hovers("here.y", 0, 5);
     assert.match(y, /Point\.y i64/);
@@ -156,6 +162,15 @@ func main():
     const times = await hovers("TIMES)");
     assert.match(times, /const TIMES i64 = 3/);
     assert.match(times, /How many times/);
+  });
+
+  it("parameters of one type may share it, and `pub` is shown", async function () {
+    assert.strictEqual(await signature('both("a", "b"', 10), "both(left str, «right str») str");
+    if (!hasIferr(await activate())) {
+      this.skip();
+    }
+    assert.match(await hovers("largest(1.5"), /pub func largest\[T\]\(a T, b T\) T/);
+    assert.match(await hovers("iferr:"), /block for the failure/);
   });
 
   it("hover shows structs, enum members, modules, built-ins and keywords", async () => {

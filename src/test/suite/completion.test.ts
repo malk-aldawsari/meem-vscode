@@ -2,31 +2,31 @@ import * as assert from "assert";
 import * as path from "path";
 import * as vscode from "vscode";
 import { alwaysQualified } from "../../language/info";
-import { COMPILER, activate, at, closeAll, open, project, useCompiler } from "../helpers";
+import { COMPILER, activate, at, closeAll, dialect, hasIferr, open, project, useCompiler } from "../helpers";
 
 const SHAPES = `/// A point on the plane.
-struct Point:
+pub struct Point:
     x i64
     /// Grows downwards.
     y i64
 
-struct Box[T]:
+pub struct Box[T]:
     item T
 
-enum Shape:
+pub enum Shape:
     circle(radius f64)
     empty
 
-errors:
+pub errors:
     TooFar
 
-const LIMIT i64 = 10
+pub const LIMIT i64 = 10
 
 /// Moves a point.
-func move(p &Point, by i64):
+pub func move(p &Point, by i64):
     p.x = p.x + by
 
-private func hidden() i64:
+HIDDENfunc hidden() i64:
     return 1
 `;
 
@@ -43,14 +43,15 @@ func main():
     here = shapes.Point(1, 2)
     boxed = shapes.Box(here)
     points list[shapes.Point] = [here]
-    text, err = fs.read_file("a.txt")
+    text = fs.read_file("a.txt") iferr:
+        text = "" //ERR
     loop (key) in {"a": 1}:
         print(key)
     match shapes.Shape.empty:
         case shapes.Shape.circle(radius):
             print(radius)
         case _:
-            print(err)
+            print(2)
     //HERE
 `;
 
@@ -76,7 +77,7 @@ for (const compiler of COMPILER ? [COMPILER, undefined] : [undefined]) {
     /** Completes at the end of `line`, put as the last line of main(). */
     const complete = async (line: string, source = MAIN) => {
       const file = path.join(dir, `main${n++}.me`);
-      const text = source.replace("//HERE", line + "|");
+      const text = dialect(await activate(), source).replace("//HERE", line + "|");
       const position = text.indexOf("|");
       await vscode.workspace.fs.writeFile(vscode.Uri.file(file), Buffer.from(text.replace("|", "")));
       const { document } = await open(file);
@@ -87,7 +88,7 @@ for (const compiler of COMPILER ? [COMPILER, undefined] : [undefined]) {
       const api = await activate();
       await useCompiler(compiler);
       await api.language.ready;
-      dir = project({ "shapes.me": SHAPES, "sub/util.me": "/// Twice.\nfunc twice(x i64) i64:\n    return x * 2\n" });
+      dir = project({ "shapes.me": dialect(api, SHAPES).replace("HIDDEN", hasIferr(api) ? "" : "private "), "sub/util.me": dialect(api, "/// Twice.\npub func twice(x i64) i64:\n    return x * 2\n") });
     });
     after(async () => {
       await closeAll();
@@ -110,7 +111,7 @@ for (const compiler of COMPILER ? [COMPILER, undefined] : [undefined]) {
       for (const name of ["loop", "if", "return", "func", "struct", "i64", "str", "list", "print", "len", "true", "nil"]) {
         assert.ok(all.has(name), name);
       }
-      for (const name of ["here", "points", "text", "err", "key", "helper", "main", "shapes", "fs", "m", "util"]) {
+      for (const name of ["here", "points", "text", "key", "helper", "main", "shapes", "fs", "m", "util"]) {
         assert.ok(all.has(name), name);
       }
       // From 0.22 on they are written with their module.
@@ -127,6 +128,24 @@ for (const compiler of COMPILER ? [COMPILER, undefined] : [undefined]) {
         assert.ok(!all.has(name), `${name} is not usable here`);
       }
       assert.strictEqual(all.get("here")!.detail, "shapes.Point".replace("shapes.", ""));
+    });
+
+    it("`err` in the block of an `iferr`, and only there", async function () {
+      if (!hasIferr(await activate())) {
+        this.skip();
+      }
+      const inside = await complete("", MAIN.replace("//ERR", "\n        //HERE").replace(/ {4}\/\/HERE\n$/, ""));
+      assert.strictEqual(inside.get("err")?.detail, "error");
+      assert.ok(!(await complete("")).has("err"));
+      for (const name of ["pub", "try", "iferr"]) {
+        assert.ok(inside.has(name), name);
+      }
+      for (const name of ["private", "with", "from", "cause"]) {
+        assert.ok(!inside.has(name), name);
+      }
+      const lines = "func pair() (i64, str, error?):\n    return 1, \"a\"\n\nfunc f() error?:\n    here, there = try pair()\n    one = try parse(\"1\", i64)\n    //HERE\n";
+      const names = await complete("", lines);
+      assert.deepStrictEqual(["here", "there", "one"].map((k) => names.get(k)?.detail), ["i64", "str", "i64"]);
     });
 
     it("the fields of a struct, through lists, generics, pointers and calls", async () => {
@@ -146,7 +165,7 @@ for (const compiler of COMPILER ? [COMPILER, undefined] : [undefined]) {
       if (await qualified()) {
         const grows = await complete("dynlist(1, 2).");
         assert.ok(grows.has("append") && grows.has("sort") && grows.has("sorted") && grows.has("len"), [...grows.keys()].join());
-        assert.ok(!grows.has("swap"), "swap(&q, i, j) is not written so");
+        assert.strictEqual(grows.has("swap"), hasIferr(await activate()), "before 0.23 it was swap(&q, i, j)");
         assert.ok((await complete("dynmap(\"a\": here)[\"a\"].")).has("x"));
       }
       const text = await complete("text.");
@@ -176,7 +195,7 @@ for (const compiler of COMPILER ? [COMPILER, undefined] : [undefined]) {
     it("sees what is typed but not saved, in this file and in an imported one", async () => {
       const shapes = await vscode.workspace.openTextDocument(path.join(dir, "shapes.me"));
       const edit = new vscode.WorkspaceEdit();
-      edit.insert(shapes.uri, new vscode.Position(0, 0), "func unsaved_one() i64:\n    return 1\n\n");
+      edit.insert(shapes.uri, new vscode.Position(0, 0), (hasIferr(await activate()) ? "pub " : "") + "func unsaved_one() i64:\n    return 1\n\n");
       await vscode.workspace.applyEdit(edit);
       assert.ok((await complete("shapes.")).has("unsaved_one"));
       await vscode.window.showTextDocument(shapes);

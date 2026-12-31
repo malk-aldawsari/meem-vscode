@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0
+
+- Updated to Meem 0.23.0: `pub`, `try`, `iferr:`, `error.Name("text")` and parameters that share a type (`folder, prefix str`) are highlighted, completed and understood; `private`, `with` and `from` are ordinary names. In the block of an `iferr:`, `err` is highlighted, completed and has its type. What a file offers is what it marks with `pub`.
+- **Migrate this file**: a button for a file in the syntax of an earlier Meem. It runs the compiler's own `meem migrate` after you agree to the list of files, keeps the originals, and shows what is left to you at its lines. It never runs by itself, and needs Meem 0.23.0 or later.
+- **New quick fixes**: `try` or `iferr:` at a call that may fail (`E0670`), `pub` before a name that another file uses (`E0656`, `E0661`, `E0666`), and no `&` where a built-in takes none (`E0658`).
+- Snippets: `iferr`, `try`, `func error` (a function that returns `error?`) and `pub func`. They replace `if err != nil` and `valerr`.
+- Meem 0.23.0 changes the language, so the extension asks before it updates your compiler to it. A compiler you keep at 0.22 is supported as before.
+
 ## 0.6.1
 
 - **A compiler release that changes the language is no longer installed without a question.** You are asked once for each: **Update** or **Not now**, with a link to the migration guide. After **Not now** your compiler goes on working, and the update stays available from the status bar, which shows an arrow. Releases that break no programs are still installed by themselves, also those that come before the one you put off.

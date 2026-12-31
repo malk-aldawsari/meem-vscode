@@ -131,7 +131,7 @@ export class Limiter {
  * An empty file, or one with only statements, is a program that lacks its main.
  */
 export function isLibrary(source: string): boolean {
-  return /^(?:private\s+)?(?:danger\s+)?(?:func|struct|cstruct|enum|errors|const|extern)\b/m.test(source) && !/^func\s+main\b/m.test(source);
+  return /^(?:private\s+|pub\s+)?(?:danger\s+)?(?:func|struct|cstruct|enum|errors|const|extern)\b/m.test(source) && !/^(?:pub\s+)?func\s+main\b/m.test(source);
 }
 
 const NO_MAIN = "E0583";

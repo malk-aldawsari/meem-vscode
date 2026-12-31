@@ -35,12 +35,14 @@ export interface Binding {
   receivers: Map<number, Value>;
   /** The types of the arguments of each call, by the offset of its `(`. */
   calls: Map<number, (Type | undefined)[]>;
+  /** What each call returns, by the offset of its `(`. */
+  returns: Map<number, Type | undefined>;
   /** Parameters, variables and type parameters. */
   locals: Sym[];
 }
 
 /** Reserved words and contextual ones that never start an operand. */
-const OPERATOR_WORDS = new Set(["and", "or", "in", "from", "with", "as"]);
+const OPERATOR_WORDS = new Set(["and", "or", "in", "as", "iferr"]);
 
 const LEVELS: string[][] = [
   ["or"],
@@ -55,6 +57,16 @@ const LEVELS: string[][] = [
   ["*", "/", "%"],
 ];
 
+/** What a call that may fail gives when it does not: `(i64, error?)` is an `i64` after `try` and before `iferr:`. */
+export function succeeded(type: Type | undefined): Type | undefined {
+  const isError = (t: Type | undefined) => t?.k === "optional" && t.of.k === "name" && t.of.name === "error";
+  if (type?.k !== "tuple" || !isError(type.items[type.items.length - 1])) {
+    return isError(type) ? undefined : type;
+  }
+  const items = type.items.slice(0, -1);
+  return items.length > 1 ? { k: "tuple", names: type.names.slice(0, -1), items } : items[0];
+}
+
 const list = (t: Type): Type => named("list", [t]);
 
 export function bind(project: Project, decls: FileDecls): Binding {
@@ -66,9 +78,16 @@ class Binder {
   /** Names of the function being read; the last scope is the innermost. */
   private scopes: { names: Map<string, Sym>; indent: number; end: number }[] = [];
   private body: Body | undefined;
+  private readonly words: Set<string>;
 
   constructor(private readonly project: Project, private readonly decls: FileDecls) {
-    this.out = { decls, refs: new Map(), unresolved: [], receivers: new Map(), calls: new Map(), locals: [] };
+    this.out = { decls, refs: new Map(), unresolved: [], receivers: new Map(), calls: new Map(), returns: new Map(), locals: [] };
+    this.words = new Set(project.info.keywords.map((k) => k.word));
+  }
+
+  /** `from` and `with` are ordinary names from 0.23 on. */
+  private isOperator(word: string): boolean {
+    return OPERATOR_WORDS.has(word) || ((word === "from" || word === "with") && this.words.has(word));
   }
 
   run(): Binding {
@@ -272,7 +291,12 @@ class Binder {
         return;
       }
       default:
-        return this.assignment(c);
+        this.assignment(c);
+        if (!c.is("iferr") || !c.is(":", 1)) {
+          return;
+        }
+        this.errorBlock(c, line, lines, index);
+        break;
     }
     if (!c.done) {
       this.simple(c, line, lines, index);
@@ -316,6 +340,25 @@ class Binder {
       return undefined;
     }
     return t.name === "str" ? CHAR : ["list", "dynlist", "array", "slice", "map", "dynmap", "range"].includes(t.name) ? t.args[0] : undefined;
+  }
+
+  /** `f() iferr:`: the error is in `err`, in the block under it. */
+  private errorBlock(c: Cursor, line: Line, lines: Line[], index: number): void {
+    const word = c.next()!;
+    c.take(":");
+    const next = lines.slice(index + 1).find((l) => l.indent <= line.indent);
+    const err: Sym = {
+      kind: "variable",
+      name: "err",
+      file: this.decls.path,
+      start: word.start, // it is written nowhere else
+      end: word.end,
+      doc: [],
+      type: named("error"),
+      scope: { start: word.end, end: next?.start ?? this.body?.end ?? Infinity },
+    };
+    this.enter([err], line.indent, err.scope!.end);
+    this.out.locals.push(err);
   }
 
   private casePattern(c: Cursor, line: Line, lines: Line[], index: number): void {
@@ -378,7 +421,7 @@ class Binder {
         c.take(",");
       }
       c.take("=");
-      const t = this.expression(c).type;
+      const t = this.given(c);
       if (names.length > 1) {
         names.forEach((n, k) => this.assign(n, t?.k === "tuple" ? t.items[k] : undefined));
       }
@@ -388,14 +431,14 @@ class Binder {
     // x (i64, str) = f()
     const tuple = c.isName() && c.is("(", 1) && ((c.isName(2) && !c.is("not", 2) && (c.isName(3) || (c.is("(", 3) && c.isName(4) && c.isName(5)))) || this.typedAhead(c));
     const first = c.peek();
-    if (first?.kind === "ident" && first.text !== "unchecked" && ((tuple && !OPERATOR_WORDS.has(c.peek(3)!.text)) || (c.isName(1) && !OPERATOR_WORDS.has(c.peek(1)!.text)))) {
+    if (first?.kind === "ident" && first.text !== "unchecked" && !this.tries(c) && ((tuple && !this.isOperator(c.peek(3)!.text)) || (c.isName(1) && !this.isOperator(c.peek(1)!.text)))) {
       c.next();
       return this.declaration(first, c);
     }
     if (first?.kind === "ident" && c.is("=", 1)) {
       c.next();
       c.next();
-      return this.assign(first, this.expression(c).type);
+      return this.assign(first, this.given(c));
     }
     this.expression(c);
     const op = c.peek();
@@ -409,7 +452,9 @@ class Binder {
   private typedAhead(c: Cursor): boolean {
     const ahead = new Cursor(c.tokens);
     ahead.i = c.i + 1;
-    return !!parseType(ahead, "") && ahead.is("=");
+    const type = parseType(ahead, "");
+    // `deref(p) = 1` is a call: a tuple has two items or more.
+    return !!type && !(type.k === "tuple" && type.items.length < 2) && ahead.is("=");
   }
 
   /** After the name: `[type] = value`. */
@@ -418,12 +463,30 @@ class Binder {
     if (type) {
       this.useType(type);
     }
-    const value = c.take("=") ? this.expression(c).type : undefined;
+    const value = c.take("=") ? this.given(c) : undefined;
     this.assign(name, type ?? value);
   }
 
+  /** `try` before a call, and not a name of the program. */
+  private tries(c: Cursor): boolean {
+    return c.is("try") && c.isName(1) && this.words.has("try") && !this.local("try");
+  }
+
+  /** What the names on the left of a `=` get. */
+  private given(c: Cursor): Type | undefined {
+    const { type } = this.expression(c);
+    return c.is("iferr") ? succeeded(type) : type;
+  }
+
   private expression(c: Cursor): Value {
+    if (this.tries(c)) {
+      c.next();
+      return { type: succeeded(this.binary(c, 0).type) };
+    }
     const v = this.binary(c, 0);
+    if (!this.words.has("from")) {
+      return v;
+    }
     // `error.Name from cause with "detail", value`
     if (c.take("from")) {
       this.binary(c, 0);
@@ -570,6 +633,9 @@ class Binder {
         } else {
           this.unresolved(name.text, name);
         }
+        if (c.is("(")) {
+          this.bracketed(c); // its text
+        }
       }
       return { type: ERROR };
     }
@@ -687,7 +753,9 @@ class Binder {
       } else if (c.is("[")) {
         v = this.index(c, v);
       } else if (c.is("(") && !(stopAtPayload && v.sym?.kind === "member")) {
+        const open = c.peek()!.start;
         v = this.call(c, v);
+        this.out.returns.set(open, v.type);
       } else {
         return v;
       }

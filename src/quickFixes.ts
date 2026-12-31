@@ -1,18 +1,20 @@
 import * as vscode from "vscode";
 import type { Fix, Replacement } from "./language/fixes";
 
-/** A fix, and the text it was made for. */
+/** The fixes, and the texts they were made for. */
 interface Offer {
   fixes: Fix[];
   text: string;
+  /** Of other files that a fix changes, by path. */
+  others: Map<string, string>;
 }
 
 const offers = new WeakMap<vscode.Diagnostic, Offer>();
 
 /** What the light bulb offers on an error. Nothing is changed until the user picks it. */
-export function offer(diagnostic: vscode.Diagnostic, fixes: Fix[], text: string): void {
+export function offer(diagnostic: vscode.Diagnostic, fixes: Fix[], text: string, others = new Map<string, string>()): void {
   if (fixes.length) {
-    offers.set(diagnostic, { fixes, text });
+    offers.set(diagnostic, { fixes, text, others });
   }
 }
 
@@ -46,21 +48,38 @@ export function moved(before: string, now: string, r: Replacement): Replacement 
   return { start: r.start + by, end: r.end + by, text: r.text };
 }
 
+async function opened(file: string): Promise<vscode.TextDocument | undefined> {
+  try {
+    return await vscode.workspace.openTextDocument(file);
+  } catch {
+    return undefined; // it is gone
+  }
+}
+
 export const quickFixes: vscode.CodeActionProvider = {
-  provideCodeActions(doc, _range, context) {
+  async provideCodeActions(doc, _range, context) {
     const out: vscode.CodeAction[] = [];
     for (const d of context.diagnostics) {
       const found = offers.get(d);
       for (const fix of found?.fixes ?? []) {
-        const edits = fix.edits.map((e) => moved(found!.text, doc.getText(), e));
-        if (edits.some((e) => !e)) {
+        const edits: { doc: vscode.TextDocument; to: Replacement }[] = [];
+        for (const e of fix.edits) {
+          const other = e.file !== undefined && e.file !== doc.fileName;
+          const text = other ? found!.others.get(e.file!) : found!.text;
+          const target = other ? await opened(e.file!) : doc;
+          const to = target && text !== undefined ? moved(text, target.getText(), e) : undefined;
+          if (to) {
+            edits.push({ doc: target!, to });
+          }
+        }
+        if (edits.length < fix.edits.length) {
           continue; // changed since the check: the next save says what to do
         }
         const action = new vscode.CodeAction(fix.title, vscode.CodeActionKind.QuickFix);
         action.diagnostics = [d];
         action.edit = new vscode.WorkspaceEdit();
-        for (const e of edits) {
-          action.edit.replace(doc.uri, new vscode.Range(doc.positionAt(e!.start), doc.positionAt(e!.end)), e!.text);
+        for (const { doc: d, to } of edits) {
+          action.edit.replace(d.uri, new vscode.Range(d.positionAt(to.start), d.positionAt(to.end)), to.text);
         }
         out.push(action);
       }

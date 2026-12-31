@@ -72,3 +72,17 @@ export async function closeAll(): Promise<void> {
   await vscode.commands.executeCommand("workbench.action.files.revert");
   await vscode.commands.executeCommand("workbench.action.closeAllEditors");
 }
+
+/** Whether the compiler in use has the syntax of 0.23: `pub`, `try` and `iferr:`. */
+export const hasIferr = (api: MeemApi) => api.language.project.info.keywords.some((k) => k.word === "iferr");
+
+/** A program in the syntax of 0.23, as a compiler before it takes it. `//OLD: ` starts a line that only such a one needs. */
+export function dialect(api: MeemApi, source: string): string {
+  return hasIferr(api)
+    ? source.replace(/^ *\/\/OLD: .*\n/gm, "")
+    : source
+        .replace(/\/\/OLD: /g, "")
+        .replace(/^pub /gm, "")
+        .replace(/^( *)(\w+) = (.*) iferr:$/gm, "$1$2, err = $3\n$1if err != nil:")
+        .replace(/^( *)(\S.*) iferr:$/gm, "$1err = $2\n$1if err != nil:");
+}

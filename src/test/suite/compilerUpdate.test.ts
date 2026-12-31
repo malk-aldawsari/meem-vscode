@@ -5,7 +5,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import * as vscode from "vscode";
-import { ChildProcess, spawn } from "child_process";
+import { ChildProcess, execFileSync, spawn } from "child_process";
 import type { MeemApi } from "../../extension";
 import { FakeReleases } from "../fakeReleases";
 import { marked, plan, Published } from "../../breaking";
@@ -203,6 +203,26 @@ describe("the compiler's updates", function () {
     await nextDay();
     assert.strictEqual(messages.length, 3);
     assert.strictEqual(version(), "0.20.1");
+  });
+
+  it("from 0.22.1 to 0.23.0: Not now keeps 0.22.1 at work, and 0.22.2 still comes by itself", async () => {
+    fake.clear();
+    fake.build("0.22.1");
+    assert.ok(await api.compilers.install());
+    messages = [];
+    fake.build("0.23.0");
+    answer = "Not now";
+    await nextDay();
+    assert.deepStrictEqual(messages, [question("0.23.0", "0.22.1", "blob/v0.23.0/docs/handbook/migration/0.22-to-0.23.md")]);
+    const kept = (await api.compilers.resolve(true))!;
+    assert.strictEqual(kept.version?.raw, "0.22.1");
+    assert.match(execFileSync(kept.path, ["--version", "--json"], { encoding: "utf8" }), /"0\.22\.1"/);
+    assert.strictEqual(api.compilerUpdater.waiting(), "0.23.0");
+    fake.build("0.22.2");
+    fake.build("0.23.1");
+    await nextDay();
+    assert.strictEqual(version(), "0.22.2");
+    assert.deepStrictEqual(messages.slice(1), ["Meem updated to 0.22.2 | What's new"]);
   });
 
   it("Update installs it", async () => {

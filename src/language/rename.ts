@@ -22,6 +22,9 @@ export function renameTarget(project: Project, file: string, offset: number, ans
   if (sym.kind === "builtin") {
     return { error: `'${sym.name}' is built into the language.` };
   }
+  if (project.decls(sym.file)?.lexed.text.slice(sym.start, sym.end) === "iferr") {
+    return { error: "'err' is the name that 'iferr' gives to the error." };
+  }
   if (sym.start < 0) {
     return { error: `'${sym.name}' is a standard error.` };
   }

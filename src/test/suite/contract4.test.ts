@@ -4,9 +4,9 @@ import * as assert from "assert";
 import * as path from "path";
 import * as vscode from "vscode";
 import type { MeemApi } from "../../extension";
-import { COMPILER, activate, at, closeAll, open, project, replaceAll, until, useCompiler } from "../helpers";
+import { COMPILER, activate, at, closeAll, dialect, open, project, replaceAll, until, useCompiler } from "../helpers";
 
-const SHAPES = `enum Shape:
+const SHAPES = `pub enum Shape:
     circle(radius f64)
     empty
 `;
@@ -50,7 +50,7 @@ func main():
     }
   });
   beforeEach(async () => {
-    dir = project({ "main.me": MAIN, "shapes.me": SHAPES });
+    dir = project({ "main.me": MAIN, "shapes.me": dialect(api, SHAPES) });
     editor = await open(path.join(dir, "main.me"));
   });
   afterEach(async () => {
@@ -101,7 +101,7 @@ func main():
     await replaceAll(editor, MAIN.replace("numbers = [3, 1]", "numbers = [3, 1]\n    fresh = 1.5\n    print(fresh)"));
     assert.match(await hovers("fresh"), /\bfresh f64\b/);
     const lib = await open(path.join(dir, "shapes.me"));
-    await replaceAll(lib, SHAPES.replace("circle(radius f64)", "circle(radius f64)\n    square(side f64)"));
+    await replaceAll(lib, dialect(api, SHAPES).replace("circle(radius f64)", "circle(radius f64)\n    square(side f64)"));
     editor = await open(path.join(dir, "main.me"));
     await replaceAll(editor, MAIN.replace("circle(2.0)", "square(2.0)").replace("case s.Shape.empty", "case s.Shape.square(r)"));
     const answer = await api.language.symbols(editor.document.fileName);

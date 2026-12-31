@@ -58,8 +58,7 @@ func main():
         loop i in range(0, g.times):
             print(g.text + ", Meem!")
     /* write a marker for the test */
-    err = fs.write_file("result.txt", "ran ok")
-    if err != nil:
+    fs.write_file("result.txt", "ran ok") iferr:
         print("could not write:", err)
 `;
 

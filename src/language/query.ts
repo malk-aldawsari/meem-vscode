@@ -26,7 +26,7 @@ export function describe(sym: Sym, type?: Type | string): string {
   const typed = (t: Type | string | undefined) => (t ? ` ${typeof t === "string" ? t : show(t)}` : "");
   switch (sym.kind) {
     case "function":
-      return `${sym.isPrivate ? "private " : ""}${sym.extern ? "extern " : ""}func ${signature(sym)}`;
+      return `${before(sym)}${sym.extern ? "extern " : ""}func ${signature(sym)}`;
     case "struct":
       return [`struct ${generic(sym)}:`, ...sym.children!.map((f) => `    ${f.name}${typed(f.type)}${f.value ? ` = ${f.value}` : ""}`)].join("\n");
     case "enum":
@@ -53,6 +53,8 @@ export function describe(sym: Sym, type?: Type | string): string {
 function generic(sym: Sym): string {
   return sym.name + (sym.typeParams?.length ? `[${sym.typeParams.join(", ")}]` : "");
 }
+
+const before = (sym: Sym) => (sym.isPublic ? "pub " : sym.isPrivate ? "private " : "");
 
 function member(m: Sym): string {
   return m.name + (m.params ? `(${m.params.map(param).join(", ")})` : "") + (m.value ? ` = ${m.value}` : "");
@@ -449,6 +451,9 @@ export function nameAt(project: Project, file: string, offset: number, answer?: 
   if (!told || (told.symbol.kind === "module" && own?.sym.kind === "module")) {
     return own;
   }
+  if (own && told.symbol.kind === "variable" && !told.symbol.definition) {
+    return { ...own, type: told.symbol.type ?? own.type }; // `err` in the block of an `iferr`
+  }
   const { symbol, start, end } = told;
   const sym = answer!.sym(symbol);
   // For a field of `Box[T]` the compiler gives `T`; the place itself may say more.
@@ -459,7 +464,7 @@ export function nameAt(project: Project, file: string, offset: number, answer?: 
 
 function codeOf({ sym, type, listed }: Named): string {
   if (sym.kind === "function" && listed?.signature) {
-    return `${sym.isPrivate ? "private " : ""}${listed.kind === "extern" ? "extern " : ""}${listed.signature}`;
+    return `${before(sym)}${listed.kind === "extern" ? "extern " : ""}${listed.signature}`;
   }
   // Only the compiler knows it: the fields of a tuple, for one.
   const inside = listed?.container ? `${listed.container}.` : "";

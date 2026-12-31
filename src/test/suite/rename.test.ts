@@ -2,23 +2,23 @@ import * as assert from "assert";
 import * as fs from "fs";
 import * as path from "path";
 import * as vscode from "vscode";
-import { COMPILER, activate, at, closeAll, open, project, useCompiler } from "../helpers";
+import { COMPILER, activate, at, closeAll, dialect, open, project, useCompiler } from "../helpers";
 import { runCheck } from "../../check";
 
-const LIB = `struct Point:
+const LIB = `pub struct Point:
     x i64
     y i64
 
-errors:
+pub errors:
     TooFar
 
-func twice(x i64) i64:
+pub func twice(x i64) i64:
     return x * 2
 
-func far(p Point) error?:
+pub func far(p Point) error?:
     if p.x > 100:
         return error.TooFar
-    return nil
+    //OLD: return nil
 `;
 
 const MAIN = `import lib as l
@@ -39,8 +39,7 @@ func area(s Shape) f64:
 func main():
     x = 1
     here l.Point = l.Point(x = x, y = l.twice(x))
-    err = l.far(here)
-    if err != nil:
+    l.far(here) iferr:
         print("x is too far")
     print(here.x, x, area(Shape.circle(2.0)), math.sqrt(4.0), l.twice(2))
 `;
@@ -69,7 +68,7 @@ func main():
     await api.language.ready;
   });
   beforeEach(async () => {
-    dir = project({ "main.me": MAIN, "lib.me": LIB, "other.me": OTHER, "tools/deep.me": DEEP });
+    dir = project({ "main.me": dialect(await activate(), MAIN), "lib.me": dialect(await activate(), LIB), "other.me": OTHER, "tools/deep.me": DEEP });
     main = (await open(path.join(dir, "main.me"))).document;
   });
   afterEach(async () => {
@@ -112,8 +111,8 @@ func main():
 
   const refused = async (needle: string, to: string, why: RegExp, n = 0, delta = 0) => {
     await assert.rejects(rename(needle, to, n, delta), (e: Error) => why.test(e.message) || assert.fail(e.message));
-    assert.strictEqual(fs.readFileSync(main.fileName, "utf8"), MAIN);
-    assert.strictEqual(main.getText(), MAIN);
+    assert.strictEqual(fs.readFileSync(main.fileName, "utf8"), dialect(await activate(), MAIN));
+    assert.strictEqual(main.getText(), dialect(await activate(), MAIN));
   };
 
   it("goes to variables, functions, fields, members and parameters", async () => {
@@ -138,7 +137,7 @@ func main():
     await vscode.commands.executeCommand("editor.action.revealDefinition");
     const active = vscode.window.activeTextEditor!;
     assert.strictEqual(path.basename(active.document.fileName), "lib.me");
-    assert.strictEqual(active.document.lineAt(active.selection.active.line).text, "func far(p Point) error?:");
+    assert.strictEqual(active.document.lineAt(active.selection.active.line).text, dialect(await activate(), "pub func far(p Point) error?:"));
   });
 
   it("renames a variable, and not the field, the text or the other function's name", async () => {

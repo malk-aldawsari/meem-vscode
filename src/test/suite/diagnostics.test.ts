@@ -2,15 +2,16 @@ import * as assert from "assert";
 import * as fs from "fs";
 import * as path from "path";
 import * as vscode from "vscode";
-import { COMPILER, activate, closeAll, open, project, replaceAll, until, useCompiler } from "../helpers";
+import { COMPILER, activate, closeAll, dialect, open, project, replaceAll, until, useCompiler } from "../helpers";
 
 const errorsOf = (uri: vscode.Uri) => vscode.languages.getDiagnostics(uri).filter((d) => d.source === "meem");
 
 (COMPILER ? describe : describe.skip)("diagnostics (real compiler)", function () {
   this.timeout(60000);
   before(async () => {
-    await activate();
+    const api = await activate();
     await useCompiler(COMPILER);
+    await api.language.ready;
   });
   after(async () => {
     await closeAll();
@@ -44,7 +45,7 @@ const errorsOf = (uri: vscode.Uri) => vscode.languages.getDiagnostics(uri).filte
   it("shows an error of an imported file in that file, and rechecks the program when it is saved", async () => {
     const dir = project({
       "main.me": "import lib\n\nfunc main():\n    print(lib.twice(2))\n",
-      "lib.me": "func twice(x i64) i64:\n    return x * 2\n",
+      "lib.me": dialect(await activate(), "pub func twice(x i64) i64:\n    return x * 2\n"),
     });
     const main = await open(path.join(dir, "main.me"));
     const lib = await open(path.join(dir, "lib.me"));

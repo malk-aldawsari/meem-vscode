@@ -16,8 +16,11 @@ A copy installed this way looks for a newer release on GitHub once a day at most
 ## Features
 
 - **Errors as you save**: a file is checked by the compiler when it is opened or saved, and each error is underlined at its place with its message, its hint and its number (`E0138`). An error in an imported file is shown in that file.
-- **Quick fixes** (the light bulb, or `Ctrl+.`) where the compiler says what to write: `copy(a)` on the line where a list moved (`E0627`, `E0636`), and `dynlist` or `dynmap` where a list or a map that the program changes is made (`E0610`, `E0611`). Nothing is changed until you choose one.
-- **Older files**: a file in the syntax of an earlier Meem is never changed; a message offers the migration guide, once for each release that changed the language.
+- **Quick fixes** (the light bulb, or `Ctrl+.`) where the compiler says what to write: `try` or `iferr:` at a call that may fail (`E0670`); `pub` before a name that another file uses, in the file that has it (`E0656`, `E0661`, `E0666`); no `&` where a built-in takes none (`E0658`); `copy(a)` on the line where a list moved (`E0627`, `E0636`), and `dynlist` or `dynmap` where a list or a map that the program changes is made (`E0610`, `E0611`). Nothing is changed until you choose one.
+- **Migrate this file** (the wand in the editor title bar), only for a file in the syntax of an earlier Meem: the compiler's own `meem migrate` rewrites it, with the files it imports. It never runs by itself: you see the names of the files first, and agree. The originals stay beside them (`.bak`), and nothing is written unless the result compiles. What only you can decide is shown at its lines in the Problems view. A message also offers the migration guide, once for each release that changed the language.
+
+  ![The Migrate this file button in the title bar of the editor](images/screenshot-migrate.png)
+
 - **Completion**: keywords, types and built-ins; the functions of the standard library after a dot (`fs.`, `math.`, ...); and the functions, variables, structs and their fields, enums and errors of the current file and the files it imports, saved or not.
 
   ![Completion after fs.](images/screenshot-completion.png)
@@ -29,8 +32,8 @@ A copy installed this way looks for a newer release on GitHub once a day at most
   ![A function's signature and documentation on hover](images/screenshot-hover.png)
 
 - **Go to definition** (`F12`), into imported files and the standard library too, and **rename** (`F2`) across the project. A rename is refused, with the reason, when a use of the name cannot be understood, when the new name is taken, or when the compiler finds that it would break the program.
-- **Snippets**: `main`, `func`, `loop` (over items, `loop range`, `loop while`), `iferr`, `valerr`, `struct`, `match`, `dynlist`, `dynmap` and `danger`.
-- **Syntax highlighting**, comment toggling, bracket matching, and indentation after a line that ends with `:`. The keyword lists are generated from the compiler itself (`meem --list-keywords --json`).
+- **Snippets**: `main`, `func`, `loop` (over items, `loop range`, `loop while`), `iferr`, `try`, `func error` (a function that may fail), `pub func`, `struct`, `match`, `dynlist`, `dynmap` and `danger`.
+- **Syntax highlighting**, comment toggling, bracket matching, and indentation after a line that ends with `:`. The keyword lists are generated from the compiler itself (`meem --list-keywords --json`). In the block of an `iferr:`, `err` has a colour of its own.
 - **Run** (▶ in the editor title bar, or `Ctrl+F5`): saves the file and runs it in the integrated terminal, from the file's own directory. The extension checks the installed compiler's version and uses the right command: `meem file.me` before 0.20, `meem run file.me` from 0.20 on.
 
   ![The ▶ button, and the program's output in the terminal](images/screenshot-run.png)
@@ -64,6 +67,7 @@ The compiler is looked up in this order: `meem.path`, then the one the extension
 |---|---|
 | **Meem: Run File** | Save and run the current file in the terminal. |
 | **Meem: Build Executable** | Save and build the current file with `meem build`. |
+| **Meem: Migrate this file** | For a file in an older syntax: `meem migrate`, after you agree. |
 | **Meem: Install/Update Compiler** | Download, verify and install the latest compiler release. |
 | **Meem: Show Compiler Version** | Which compiler is in use, its version and where it came from. |
 

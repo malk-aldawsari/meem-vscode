@@ -17,8 +17,10 @@ const PROGRAMS: Record<string, string> = {
   "Loop over items": "func main():\n    items = [1, 2]\n    HERE\n",
   "Loop over a range": "func main():\n    HERE\n",
   "Loop while a condition holds": "func main():\n    condition = true\n    HERE\n",
-  "If error": 'func main():\n    value, err = parse("1", i64)\n    HERE\n    print(value)\n',
-  "Call that may fail": "func main():\n    HERE\n    print(value)\n",
+  "Handle an error": "func main():\n    HERE\n    print(value)\n",
+  "Pass an error on": "func load() error?:\n    HERE\n    print(value)\n\nfunc main():\n    load() iferr:\n        print(err)\n",
+  "Function that may fail": "HERE\n\nfunc main():\n    check(1) iferr:\n        print(err)\n",
+  "Public function": "HERE\n\nfunc main():\n    print(name(1))\n",
   Struct: "HERE\n\nfunc main():\n    print(Name(1))\n",
   "List that changes": "func main():\n    HERE\n    print(items)\n",
   "Map that changes": "func main():\n    HERE\n    print(table)\n",
@@ -56,8 +58,10 @@ describe("snippets", function () {
       await editor.document.save();
       const { language } = await activate();
       await language.ready;
-      if (!COMPILER || (name.endsWith("that changes") && !language.project.builtin("swap"))) {
-        this.skip(); // dynlist and dynmap came with 0.22
+      const has = (word: string) => language.project.info.keywords.some((k) => k.word === word);
+      const needs = name.endsWith("that changes") ? "dynlist" : /error|may fail$|^Public/.test(name) ? "iferr" : "func";
+      if (!COMPILER || !has(needs)) {
+        this.skip(); // dynlist and dynmap came with 0.22, and iferr, try and pub with 0.23
       }
       const result = await runCheck(COMPILER, file);
       assert.deepStrictEqual(result.diagnostics.map((d) => d.message), [], editor.document.getText());
@@ -69,7 +73,10 @@ describe("snippets", function () {
     for (const [prefix, expected] of [
       ["main", "func main():\n    "],
       ["loop", "loop item in items:\n    "],
-      ["iferr", "if err != nil:\n    "],
+      ["iferr", 'value = parse("42", i64) iferr:\n    print(err)\n    return'],
+      ["try", 'value = try parse("42", i64)'],
+      ["func error", "func check(n i64) error?:\n    if n < 0:\n        return error.InvalidFormat("],
+      ["pub func", "pub func name(x i64) i64:\n    return x"],
       ["struct", "struct Name:\n    field i64"],
       ["dynlist", "items = dynlist[str]()\nappend(items, \"one\")"],
       ["dynmap", "table = dynmap[str, i64]()\ntable[\"one\"] = 1"],

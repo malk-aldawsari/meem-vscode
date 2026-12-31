@@ -32,7 +32,10 @@ export interface Sym {
   start: number;
   end: number;
   doc: string[];
+  /** `private` before it: the form before 0.23. */
   isPrivate?: boolean;
+  /** `pub` before it: from 0.23 on, only this is seen by the files that import it. */
+  isPublic?: boolean;
   type?: Type;
   /** function */
   params?: Param[];
@@ -253,11 +256,21 @@ export function parseFile(path: string, text: string): FileDecls {
     const list: Param[] = [];
     const syms: Sym[] = [];
     while (c.isName()) {
-      const name = c.next()!;
+      // `folder, prefix str`: names with no type of their own take the next one.
+      const names = [c.next()!];
+      while (c.is(",") && c.isName(1)) {
+        c.next();
+        names.push(c.next()!);
+        if (!c.is(",")) {
+          break;
+        }
+      }
       const ref = c.is("&");
       const type = useType(c, tps);
-      list.push({ name: name.text, type, ref });
-      syms.push(symbol(kind, name, line, { type, doc: [] }));
+      for (const name of names) {
+        list.push({ name: name.text, type, ref });
+        syms.push(symbol(kind, name, line, { type, doc: [] }));
+      }
       if (!c.take(",")) {
         break;
       }
@@ -270,7 +283,7 @@ export function parseFile(path: string, text: string): FileDecls {
     const line = lines[n];
     const c = new Cursor(line.tokens);
     // A struct may be written inside a function; its name is still the file's.
-    const struct = c.is("struct") || (c.is("cstruct") && c.isName(1));
+    const struct = c.is("struct") || (c.is("pub") && c.is("struct", 1)) || (c.is("cstruct") && c.isName(1));
     if (line.indent > 0 && !struct) {
       continue;
     }
@@ -293,6 +306,7 @@ export function parseFile(path: string, text: string): FileDecls {
       continue;
     }
     const isPrivate = !!c.take("private");
+    const isPublic = !!c.take("pub");
     const danger = c.is("danger") && c.is("func", 1) ? c.next() : undefined;
     void danger;
     const extern = c.take("extern");
@@ -305,7 +319,7 @@ export function parseFile(path: string, text: string): FileDecls {
       if (!name) {
         continue;
       }
-      const sym = symbol("function", name, line, { isPrivate, extern: !!extern });
+      const sym = symbol("function", name, line, { isPrivate, isPublic, extern: !!extern });
       const tps = typeParams(c, line);
       sym.typeParams = tps.map((t) => t.name);
       c.take("(");
@@ -344,7 +358,7 @@ export function parseFile(path: string, text: string): FileDecls {
       if (!name) {
         continue;
       }
-      const sym = symbol("struct", name, line, { isPrivate, children: [] });
+      const sym = symbol("struct", name, line, { isPrivate, isPublic, children: [] });
       const tps = typeParams(c, line);
       sym.typeParams = tps.map((t) => t.name);
       const inner = block(n);
@@ -369,7 +383,7 @@ export function parseFile(path: string, text: string): FileDecls {
       if (!name) {
         continue;
       }
-      const sym = symbol("enum", name, line, { isPrivate, children: [] });
+      const sym = symbol("enum", name, line, { isPrivate, isPublic, children: [] });
       const tps = typeParams(c, line);
       sym.typeParams = tps.map((t) => t.name);
       const inner = block(n);
@@ -397,7 +411,7 @@ export function parseFile(path: string, text: string): FileDecls {
     if (c.is("errors") && c.is(":", 1)) {
       for (const l of block(n)) {
         if (l.tokens[0].kind === "ident") {
-          out.symbols.push(symbol("error", l.tokens[0], l));
+          out.symbols.push(symbol("error", l.tokens[0], l, { isPublic }));
         }
       }
       continue;
@@ -408,7 +422,7 @@ export function parseFile(path: string, text: string): FileDecls {
         const type = c.is("=") ? undefined : useType(c, []);
         const value = c.take("=") ? rest(c) : [];
         out.values.push({ tokens: value, typeParams: [] });
-        out.symbols.push(symbol("constant", name, line, { isPrivate, type, value: written(value), valueTokens: value }));
+        out.symbols.push(symbol("constant", name, line, { isPrivate, isPublic, type, value: written(value), valueTokens: value }));
       }
     }
   }

@@ -10,13 +10,13 @@ func add(player &Player, mark i64):
 /// Two results, with no need to name them.
 func best(marks list[i64]) (i64, i64):
     ordered = sorted(marks)
-    return (ordered[0], ordered[len(ordered) - 1])
+    return ordered[0], ordered[len(ordered) - 1]
 
 func main():
     first = dynlist(17, 12)
     mona = Player("Mona", copy(first)) // a copy: `first` stays here
     add(&mona, 20)
-    swap(&first, 0, 1)
+    swap(first, 0, 1)
     print(first, mona.marks)
 
     low, high = best(mona.marks)

@@ -3,8 +3,8 @@ import { CompilerManager } from "./compiler";
 import { LanguageService, realPath } from "./service";
 import { CheckDiagnostic, CheckResult, dropNoMainForLibrary, isLibrary, Limiter, runCheck } from "./check";
 import { utf16Offset } from "./language/answer";
-import { fixesFor, writtenBefore } from "./language/fixes";
-import { MigrationNotice } from "./migration";
+import { fixesFor, hasOldErrors, writtenBefore } from "./language/fixes";
+import { MigrationNotice, Migrator } from "./migration";
 import { offer } from "./quickFixes";
 
 interface Checked {
@@ -22,7 +22,7 @@ export class Checker implements vscode.Disposable {
   // Many files may be open at once, and each check is a process of its own.
   private readonly limiter = new Limiter(2);
 
-  constructor(private readonly compilers: CompilerManager, private readonly language: LanguageService, private readonly migration: MigrationNotice, private readonly log: vscode.OutputChannel) {
+  constructor(private readonly compilers: CompilerManager, private readonly language: LanguageService, private readonly migration: MigrationNotice, private readonly migrator: Migrator, private readonly log: vscode.OutputChannel) {
     this.disposables.push(
       this.collection,
       vscode.workspace.onDidOpenTextDocument((d) => void this.check(d)),
@@ -33,7 +33,8 @@ export class Checker implements vscode.Disposable {
           this.checkOpen();
         }
       }),
-      compilers.onDidInstall(() => this.checkOpen())
+      compilers.onDidInstall(() => this.checkOpen()),
+      migrator.onDidMigrate(() => this.checkOpen())
     );
     this.checkOpen();
   }
@@ -142,20 +143,37 @@ export class Checker implements vscode.Disposable {
       const { project } = this.language;
       const known = open.get(realPath(file))?.fileName ?? file;
       // One that was edited during the check is not what was checked.
-      const fixes = open.get(realPath(file))?.isDirty ? [] : fixesFor(project, known, d);
-      offer(shown, fixes, project.decls(known)?.lexed.text ?? "");
+      const dirty = (f: string) => !!open.get(realPath(f))?.isDirty;
+      const fixes = (dirty(file) ? [] : fixesFor(project, known, d)).filter((f) => !f.edits.some((e) => e.file && dirty(e.file)));
+      const others = fixes.flatMap((f) => f.edits.flatMap((e) => (e.file && e.file !== known ? [e.file] : [])));
+      offer(shown, fixes, project.decls(known)?.lexed.text ?? "", new Map(others.map((f) => [f, project.decls(f)?.lexed.text ?? ""])));
       if (realPath(file) === main) {
         // The oldest: its guide leads to the next.
-        older = Math.min(older, writtenBefore(d, fixes) ?? Infinity);
+        older = Math.min(older, writtenBefore(project, known, d, fixes) ?? Infinity);
       }
     }
-    if (older !== Infinity) {
-      void this.migration.show(doc.fileName, older);
+    if (older === Infinity && byUri.size) {
+      // What it imports counts, too: they are migrated together.
+      const { project } = this.language;
+      const own = [...project.closure(doc.fileName)].filter((f) => !project.isStandard(f));
+      older = own.some((f) => hasOldErrors(project, f)) ? 23 : Infinity;
     }
+    void this.olderFile(doc.fileName, older);
     const previous = this.checked.get(doc.uri.toString())?.files ?? [];
     // A compiler before 0.20.3 gives no `files` when there are errors: keep what was known.
     const files = result.files.length ? result.files.map((f) => realPath(f.path)) : previous;
     return { files: new Set(files), byUri };
+  }
+
+  /** The button for a file in an older syntax, and the notice; Infinity: it is in this one. */
+  private async olderFile(file: string, older: number): Promise<void> {
+    const able = older !== Infinity && (await this.migrator.able());
+    this.migrator.mark(file, able && vscode.workspace.textDocuments.some((d) => d.fileName === file));
+    // The editor keeps a file for a while after its tab is closed: no message about that one.
+    const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs);
+    if (older !== Infinity && tabs.some((t) => t.input instanceof vscode.TabInputText && t.input.uri.fsPath === file)) {
+      await this.migration.show(file, older, able);
+    }
   }
 
   private diagnostic(
