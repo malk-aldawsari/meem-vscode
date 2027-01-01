@@ -3,6 +3,8 @@ import { compareVersions, Version } from "./commandLine";
 
 /** Breaking, whatever its number and its notes say. */
 const KNOWN_BREAKING = ["0.22.1"];
+/** Fixes the safety of programs, whatever its notes say. */
+const KNOWN_SAFETY = ["0.22.1"];
 const HANDBOOK = "https://github.com/Malk-Aldawsari/meem-compiler";
 
 export interface Published {
@@ -15,6 +17,11 @@ export interface Published {
 export function marked(notes: string): "breaking" | "compatible" | undefined {
   const has = (word: string) => new RegExp(`<!--\\s*meem:${word}\\s*-->`, "i").test(notes);
   return has("breaking") ? "breaking" : has("compatible") ? "compatible" : undefined;
+}
+
+/** Whether a release fixes the safety of programs: its notes say it with `<!-- meem:safety -->`. */
+export function fixesSafety(release: Published): boolean {
+  return KNOWN_SAFETY.includes(release.version.raw) || /<!--\s*meem:safety\s*-->/i.test(release.notes);
 }
 
 /** Whether `next` may break programs written for the release before it. */
@@ -37,8 +44,10 @@ export interface Plan<T extends Published> {
   breaking?: T;
   /** The release that breaks them, the newest one when there are several: asked about once. */
   because?: string;
-  /** Where to read what to change. */
+  /** Where to read what to change; undefined when no release on the way has a migration guide. */
   guide?: string;
+  /** The newest release on the way, up to the latest, that fixes the safety of programs. */
+  safety?: Version;
 }
 
 /** What to do with the releases after `current`, up to `latest`. */
@@ -46,12 +55,13 @@ export function plan<T extends Published>(current: Version, latest: T, others: T
   const next = [latest, ...others.filter((r) => compareVersions(r.version, latest.version) < 0)]
     .filter((r) => compareVersions(r.version, current) > 0)
     .sort((a, b) => compareVersions(a.version, b.version));
-  const breaking: { before: Version; version: Version }[] = [];
+  const breaking: { version: Version; guide?: string }[] = [];
   let safe: T | undefined;
   let before = current;
   for (const release of next) {
     if (breaks(before, release)) {
-      breaking.push({ before, version: release.version });
+      const name = guideName(before, release.version);
+      breaking.push({ version: release.version, guide: release.notes.includes(name) ? name : undefined });
     }
     if (!breaking.length) {
       safe = release;
@@ -62,11 +72,16 @@ export function plan<T extends Published>(current: Version, latest: T, others: T
     return { safe };
   }
   const guides = "docs/handbook/migration";
+  // A release that asks for no changes has no guide, and its notes name none.
+  const written = breaking.flatMap((b) => b.guide ?? []);
   const guide =
-    breaking.length > 1
+    written.length > 1
       ? `${HANDBOOK}/tree/v${latest.version.raw}/${guides}`
-      : `${HANDBOOK}/blob/v${latest.version.raw}/${guides}/${guideName(breaking[0].before, breaking[0].version)}`;
-  return { safe, breaking: latest, because: breaking[breaking.length - 1].version.raw, guide };
+      : written.length
+        ? `${HANDBOOK}/blob/v${latest.version.raw}/${guides}/${written[0]}`
+        : undefined;
+  const safety = next.filter(fixesSafety).pop()?.version;
+  return { safe, breaking: latest, because: breaking[breaking.length - 1].version.raw, guide, safety };
 }
 
 /** As the compiler's handbook names them: 0.22-to-0.23.md, and 0.22-to-0.22.1.md inside one line. */

@@ -125,4 +125,17 @@ describe("grammar (generated from meem --list-keywords --json)", () => {
     assert.ok(got[9].every((t) => !t.scopes.some((x) => /keyword\.control|storage/.test(x))), "private, from and with are names now");
     assert.ok(got[11].every((t) => !t.scopes.some((x) => x.startsWith("meta."))), "the block has ended");
   });
+
+  it("the forms of 0.24: two names in a `loop`, a part of a list, and an array with no value", async () => {
+    const got = await tokenize(["func f():", "    loop k, v in m:", "        print(q[a:b], q[1:])", "    counts array[i64, 256]", "    reserve(q, 9)", "    loop w in q[1:]:"].join("\n"));
+    const scope = (row: number, text: string) => got[row].find((t) => t.text.trim() === text)?.scopes.pop();
+    assert.strictEqual(scope(1, "loop"), "keyword.control.meem");
+    assert.strictEqual(scope(1, "in"), "keyword.control.meem");
+    assert.strictEqual(scope(2, "1"), "constant.numeric.integer.meem");
+    assert.strictEqual(scope(3, "array"), "storage.type.primitive.meem");
+    assert.strictEqual(scope(3, "i64"), "storage.type.primitive.meem");
+    assert.strictEqual(scope(3, "256"), "constant.numeric.integer.meem");
+    assert.strictEqual(scope(4, "reserve"), "support.function.builtin.meem");
+    assert.strictEqual(scope(5, "in"), "keyword.control.meem");
+  });
 });

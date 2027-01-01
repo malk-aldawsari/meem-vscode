@@ -1,5 +1,5 @@
 {
- "compiler": "0.23.0",
+ "compiler": "0.24.0",
  "features": [
   "check",
   "json",
@@ -70,6 +70,11 @@
   "check-library",
   "builtin-signatures",
   "standard-errors",
+  "map-loop-value",
+  "list-part",
+  "zero-array",
+  "reserve",
+  "own-file-first",
   "try-iferr",
   "error-text",
   "pub",
@@ -3296,6 +3301,80 @@
      "type_params": [
       {
        "name": "T",
+       "constraint": null
+      }
+     ]
+    }
+   ],
+   "returns": null,
+   "reserved": false,
+   "loop_only": false,
+   "type_args": []
+  },
+  {
+   "name": "reserve",
+   "aliases": [],
+   "usage": "reserve(list, count)   or   reserve(map, count)",
+   "summary": "makes room for count items in all in a dynlist or a dynmap, so adding up to that many moves nothing in memory; the length stays as it is. A count that already fits does nothing, and a negative one is a runtime error (since 0.24.0)",
+   "min_args": 2,
+   "max_args": 2,
+   "signatures": [
+    {
+     "label": "reserve(items dynlist[T], count i64)",
+     "params": [
+      {
+       "name": "items",
+       "type": "dynlist[T]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "count",
+       "type": "i64",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": null,
+     "type_params": [
+      {
+       "name": "T",
+       "constraint": null
+      }
+     ]
+    },
+    {
+     "label": "reserve(items dynmap[K, V], count i64)",
+     "params": [
+      {
+       "name": "items",
+       "type": "dynmap[K, V]",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      },
+      {
+       "name": "count",
+       "type": "i64",
+       "kind": "value",
+       "optional": false,
+       "variadic": false,
+       "ref": false
+      }
+     ],
+     "returns": null,
+     "type_params": [
+      {
+       "name": "K",
+       "constraint": null
+      },
+      {
+       "name": "V",
        "constraint": null
       }
      ]

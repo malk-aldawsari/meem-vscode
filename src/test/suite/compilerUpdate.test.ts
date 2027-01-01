@@ -8,7 +8,7 @@ import * as vscode from "vscode";
 import { ChildProcess, execFileSync, spawn } from "child_process";
 import type { MeemApi } from "../../extension";
 import { FakeReleases } from "../fakeReleases";
-import { marked, plan, Published } from "../../breaking";
+import { fixesSafety, marked, plan, Published } from "../../breaking";
 import { parseVersion } from "../../commandLine";
 import { BusyError, exclusively, freshFolder, inUse, sweep } from "../../compilerFiles";
 import { activate, closeAll, open, project, until, useCompiler } from "../helpers";
@@ -169,16 +169,16 @@ describe("the compiler's updates", function () {
     assert.ok(fs.existsSync(api.compilers.installed()!.executable));
   });
 
-  const question = (next: string, now: string, guide: string) =>
-    `Meem ${next} changes the language, and programs written for ${now} may need changes: ` +
-    `[migration guide](https://github.com/Malk-Aldawsari/meem-compiler/${guide}). ` +
+  const question = (next: string, now: string, guide: string, safety = "") =>
+    `Meem ${next} changes the language${safety}, and programs written for ${now} may need changes: ` +
+    `[${guide.startsWith("releases") ? "what changed" : "migration guide"}](https://github.com/Malk-Aldawsari/meem-compiler/${guide}). ` +
     `Until you update, ${now} goes on working. You can update later from the status bar. | Update | Not now`;
 
   it("asks once before a release that breaks programs; Not now keeps the old one, and the status bar updates later", async () => {
     const dir = project({ "a.me": "func main():\n    print(1)\n" });
     await open(path.join(dir, "a.me"));
     fake.clear();
-    fake.build("0.20.0");
+    fake.build("0.20.0", 0, "See 0.19-to-0.20.md.");
     answer = "Not now";
     await nextDay();
     const asked = question("0.20.0", "0.19.2", "blob/v0.20.0/docs/handbook/migration/0.19-to-0.20.md");
@@ -210,7 +210,7 @@ describe("the compiler's updates", function () {
     fake.build("0.22.1");
     assert.ok(await api.compilers.install());
     messages = [];
-    fake.build("0.23.0");
+    fake.build("0.23.0", 0, "[guide](docs/handbook/migration/0.22-to-0.23.md)");
     answer = "Not now";
     await nextDay();
     assert.deepStrictEqual(messages, [question("0.23.0", "0.22.1", "blob/v0.23.0/docs/handbook/migration/0.22-to-0.23.md")]);
@@ -249,8 +249,8 @@ describe("the compiler's updates", function () {
 
   it("installs what is safe on the way by itself, and asks about the rest", async () => {
     fake.build("0.19.6");
-    fake.build("0.20.0");
-    fake.build("0.21.3");
+    fake.build("0.20.0", 0, "0.19-to-0.20.md");
+    fake.build("0.21.3", 0, "0.20-to-0.21.md");
     await nextDay();
     assert.strictEqual(version(), "0.19.6");
     assert.deepStrictEqual(messages, ["Meem updated to 0.19.6 | What's new", question("0.21.3", "0.19.6", "tree/v0.21.3/docs/handbook/migration")]);
@@ -275,11 +275,43 @@ describe("the compiler's updates", function () {
   it("follows the mark in the notes, of a release in the middle too", async () => {
     fake.clear();
     fake.build("0.20.0", 0, "Notes\n<!-- meem:compatible -->\n");
-    fake.build("0.20.1", 0, "<!-- meem:breaking -->");
+    fake.build("0.20.1", 0, "<!-- meem:breaking --> 0.20-to-0.20.1.md");
     fake.build("0.20.2");
     await nextDay();
     assert.strictEqual(version(), "0.20.0");
     assert.deepStrictEqual(messages, ["Meem updated to 0.20.0 | What's new", question("0.20.2", "0.20.0", "blob/v0.20.2/docs/handbook/migration/0.20-to-0.20.1.md")]);
+  });
+
+  it("says that there are safety fixes on the way, and links to the release when nothing has to be migrated", async () => {
+    fake.clear();
+    fake.build("0.22.0");
+    assert.ok(await api.compilers.install());
+    messages = [];
+    fake.build("0.22.1");
+    fake.build("0.24.0");
+    await nextDay();
+    const page = "releases/tag/v0.24.0";
+    assert.deepStrictEqual(messages, [question("0.24.0", "0.22.0", page, " and includes safety fixes")]);
+    // From 0.23.0 there are none, until a release on the way has the mark.
+    for (const [mark, safety] of [["", ""], ["Text\n<!-- meem:safety -->", " and includes safety fixes"]]) {
+      fs.rmSync(root, { recursive: true, force: true });
+      fake.clear();
+      fake.build("0.23.0", 0, "<!-- meem:safety -->"); // the user has this one
+      assert.ok(await api.compilers.install());
+      messages = [];
+      fake.build("0.24.0", 0, mark);
+      fake.build("0.24.1");
+      await nextDay();
+      assert.deepStrictEqual(messages, [question("0.24.1", "0.23.0", "releases/tag/v0.24.1", safety)]);
+    }
+  });
+
+  it("does not count safety fixes that were installed by themselves just before", async () => {
+    fake.clear();
+    fake.build("0.19.6", 0, "<!-- meem:safety -->");
+    fake.build("0.20.0");
+    await nextDay();
+    assert.deepStrictEqual(messages, ["Meem updated to 0.19.6 | What's new", question("0.20.0", "0.19.6", "releases/tag/v0.20.0")]);
   });
 
   it("the command asks too, when the user was not asked yet", async () => {
@@ -389,7 +421,8 @@ describe("the compiler's updates", function () {
 });
 
 describe("which releases break programs", () => {
-  const r = (raw: string, notes = "") => ({ version: parseVersion(raw)!, notes });
+  const named = "0.22-to-0.22.1.md 0.22-to-0.23.md 0.30-to-1.0.md 1.4-to-2.0.md 0.21-to-0.22.md 0.23-to-0.23.1.md";
+  const r = (raw: string, notes = "") => ({ version: parseVersion(raw)!, notes: `${notes} ${named}` });
   const of = (now: string, latest: Published, ...others: Published[]) => {
     const p = plan(parseVersion(now)!, latest, others);
     return [p.safe?.version.raw, p.breaking?.version.raw, p.guide?.split("/").pop()];
@@ -417,6 +450,25 @@ describe("which releases break programs", () => {
     assert.strictEqual(marked("It is breaking: meem:breaking"), undefined);
     assert.deepStrictEqual(of("0.23.0", r("0.24.0", "<!-- meem:compatible -->")), ["0.24.0", undefined, undefined]);
     assert.deepStrictEqual(of("0.23.0", r("0.23.1", "<!-- meem:breaking -->")), [undefined, "0.23.1", "0.23-to-0.23.1.md"]);
+  });
+});
+
+describe("what the question says about a way through several releases", () => {
+  const r = (raw: string, notes = "") => ({ version: parseVersion(raw)!, notes });
+  const all = [r("0.22.0", "0.21-to-0.22.md"), r("0.22.1", "0.22-to-0.22.1.md"), r("0.23.0", "blob/v0.23.0/0.22-to-0.23.md")];
+  const last = r("0.24.0", "Nothing to migrate");
+  const from = (now: string) => plan(parseVersion(now)!, last, all);
+
+  it("the guide is one that is there", () => {
+    assert.strictEqual(from("0.23.0").guide, undefined);
+    assert.match(from("0.22.1").guide!, /\/blob\/v0\.24\.0\/docs\/handbook\/migration\/0\.22-to-0\.23\.md$/);
+    assert.match(from("0.22.0").guide!, /\/tree\/v0\.24\.0\/docs\/handbook\/migration$/);
+  });
+
+  it("0.22.1 fixes the safety of programs, and so does a release with the mark", () => {
+    assert.deepStrictEqual(["0.21.0", "0.22.0", "0.22.1", "0.23.0"].map((v) => from(v).safety?.raw), ["0.22.1", "0.22.1", undefined, undefined]);
+    assert.ok(fixesSafety(r("0.25.0", "a\n<!--meem:safety-->")));
+    assert.ok(!fixesSafety(r("0.25.0", "a safety release, meem:safety")));
   });
 });
 

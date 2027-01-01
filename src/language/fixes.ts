@@ -2,7 +2,8 @@
 // list moved (E0627, E0636), and `dynlist` or `dynmap` where a list or a map that
 // the program changes is made (E0610, E0611); `try` or `iferr:` at a call that may
 // fail (E0670); `pub` before a name that another file uses (E0656, E0661, E0666);
-// and a `&` that a built-in does not take (E0658). No vscode import.
+// a `&` that a built-in does not take (E0658); and `copy(q[a:b])` where a part of
+// a list is kept (E0699). No vscode import.
 import type { CheckDiagnostic } from "../check";
 import { Binding, succeeded } from "./binder";
 import { Cursor, parseType } from "./declarations";
@@ -48,6 +49,8 @@ export function fixesFor(project: Project, file: string, said: CheckDiagnostic):
       return shown(project, file, d);
     case "E0658":
       return lexed.text[at] === "&" ? [{ title: "Remove the '&'", edits: [{ start: at, end: at + 1, text: "" }] }] : [];
+    case "E0699":
+      return kept(lexed, at);
     default:
       return [];
   }
@@ -76,7 +79,9 @@ function plain(d: CheckDiagnostic): CheckDiagnostic {
           ? "E0611"
           : / fails returns its error alone/.test(message)
             ? "E0675"
-            : d.id;
+            : / is read in its place, and is not kept/.test(message)
+              ? "E0699"
+              : d.id;
   return { ...d, id, message };
 }
 
@@ -306,6 +311,50 @@ function mayMove(project: Project, tokens: Token[], i: number): boolean {
     }
   }
   return true;
+}
+
+/** `a = q[1:]`: a part is read where it is, and a copy of it is a list to keep. `at` is its bracket. */
+function kept(lexed: Lexed, at: number): Fix[] {
+  const line = [...lexed.lines].reverse().find((l) => l.start <= at);
+  const { tokens } = line ?? { tokens: [] };
+  const open = tokens.findIndex((t) => t.start === at && t.text === "[");
+  const close = open < 0 ? -1 : open + closing(tokens.slice(open));
+  // Back to the first name: q   r.items   all[0]   deref(p).items
+  let first = open - 1;
+  for (; first >= 0; first--) {
+    const t = tokens[first];
+    if (t.kind === "op" && "])".includes(t.text)) {
+      let depth = 1;
+      while (depth && --first >= 0) {
+        depth += tokens[first].kind !== "op" ? 0 : ")]}".includes(tokens[first].text) ? 1 : "([{".includes(tokens[first].text) ? -1 : 0;
+      }
+    } else if (t.kind === "ident") {
+      if (tokens[first - 1]?.text !== ".") {
+        break;
+      }
+      first--; // the dot
+    } else {
+      return [];
+    }
+  }
+  if (first < 0 || close <= open || tokens[close + 1]?.text === ".") {
+    return [];
+  }
+  if ([tokens[first - 1]?.text, tokens[close + 1]?.text].some((t) => /^([=!]=|[<>]=?)$/.test(t ?? ""))) {
+    return []; // lists are not compared, and so neither are their copies
+  }
+  // What changes the list it is given would change the copy, which nobody sees.
+  if (tokens[first - 1]?.text === "(" && ["append", "insert", "remove", "sort", "sort_by", "reverse", "swap", "reserve", "free"].includes(tokens[first - 2]?.text)) {
+    return [];
+  }
+  const [start, end] = [tokens[first].start, tokens[close].end];
+  const part = lexed.text.slice(start, end).replace(/\s+/g, " ");
+  return [
+    {
+      title: `Write copy(${part.length > 40 ? `${part.slice(0, 37)}...` : part})`,
+      edits: [{ start, end: start, text: "copy(" }, { start: end, end, text: ")" }],
+    },
+  ];
 }
 
 // ------------------------------------------------------------------ dynlist

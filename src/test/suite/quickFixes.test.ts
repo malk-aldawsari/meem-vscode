@@ -6,7 +6,7 @@ import * as vscode from "vscode";
 import { isLibrary, runCheck } from "../../check";
 import { MigrationNotice, SHOWN } from "../../migration";
 import { moved } from "../../quickFixes";
-import { COMPILER, activate, closeAll, hasIferr, open, project, sleep, until, useCompiler } from "../helpers";
+import { COMPILER, activate, closeAll, hasIferr, hasParts, open, project, sleep, until, useCompiler } from "../helpers";
 
 const errorsOf = (uri: vscode.Uri) => vscode.languages.getDiagnostics(uri).filter((d) => d.source === "meem");
 
@@ -21,6 +21,7 @@ interface Case {
   /** The titles of the other fixes offered with it. */
   others?: string[];
   since23?: boolean;
+  since24?: boolean;
 }
 
 const TRY = "Write 'try': pass the error to the caller";
@@ -88,6 +89,30 @@ const CASES23: Case[] = [
     fixed: main("q = dynlist(1, 2)", "swap(q, 0, 1)", "print(q)"),
   },
 ].map((c) => ({ ...c, since23: true }));
+
+const CASES24: Case[] = [
+  {
+    name: "E0699: a copy of a part that gets a name",
+    source: main("q = dynlist(1, 2, 3)", "a = /* ب🌍 */ q[1:] // a", "print(a)"),
+    code: "E0699",
+    title: "Write copy(q[1:])",
+    fixed: main("q = dynlist(1, 2, 3)", "a = /* ب🌍 */ copy(q[1:]) // a", "print(a)"),
+  },
+  {
+    name: "E0699: a part of a field's item, with ends that have brackets of their own",
+    source: `struct Box:\n    all dynlist[dynlist[i64]]\n\n${main("b = Box(dynlist(dynlist(1, 2)))", "print(b.all[0][len(b.all) - 1:(2)], 5)")}`,
+    code: "E0699",
+    title: "Write copy(b.all[0][len(b.all) - 1:(2)])",
+    fixed: `struct Box:\n    all dynlist[dynlist[i64]]\n\n${main("b = Box(dynlist(dynlist(1, 2)))", "print(copy(b.all[0][len(b.all) - 1:(2)]), 5)")}`,
+  },
+  {
+    name: "E0699 in a function that nothing calls",
+    source: `func rest() list[str]:\n    q = ["a", "b"]\n    return q[1:]\n\n${main("print(1)")}`,
+    code: "E0400",
+    title: "Write copy(q[1:])",
+    fixed: `func rest() list[str]:\n    q = ["a", "b"]\n    return copy(q[1:])\n\n${main("print(1)")}`,
+  },
+].map((c) => ({ ...c, since24: true }));
 
 const CASES: Case[] = [
   {
@@ -173,9 +198,10 @@ const CASES: Case[] = [
       /^(Write |Make '|Remove the)/.test(a.title)
     );
 
-  for (const c of [...CASES, ...CASES23]) {
+  for (const c of [...CASES, ...CASES23, ...CASES24]) {
     it(`${c.name}: offered, not applied by itself, and accepted by the compiler`, async function () {
-      if (c.since23 && !hasIferr(await activate())) {
+      const api = await activate();
+      if ((c.since23 && !hasIferr(api)) || (c.since24 && !hasParts(api))) {
         this.skip();
       }
       const file = path.join(project({ "f.me": c.source }), "f.me");
@@ -238,6 +264,20 @@ const CASES: Case[] = [
     const { document } = await open(path.join(project({ "no.me": source }), "no.me"));
     await found(document.uri, "E0670");
     for (const d of errorsOf(document.uri).filter((x) => x.code === "E0670")) {
+      assert.deepStrictEqual((await actions(document.uri, d.range)).map((a) => a.title), [], d.message);
+    }
+  });
+
+  it("E0699: offers nothing where a copy would not help", async function () {
+    if (!hasParts(await activate())) {
+      this.skip();
+    }
+    const source = main("q = dynlist(3, 1, 2)", "sort(q[1:])", "append(q[:1], 4)", "print(q[1:] == q)");
+    const { document } = await open(path.join(project({ "part.me": source }), "part.me"));
+    await found(document.uri, "E0699");
+    const parts = errorsOf(document.uri).filter((x) => x.code === "E0699");
+    assert.strictEqual(parts.length, 3);
+    for (const d of parts) {
       assert.deepStrictEqual((await actions(document.uri, d.range)).map((a) => a.title), [], d.message);
     }
   });

@@ -2,7 +2,7 @@ import * as assert from "assert";
 import * as path from "path";
 import * as vscode from "vscode";
 import { alwaysQualified } from "../../language/info";
-import { COMPILER, activate, at, closeAll, dialect, hasIferr, open, project, useCompiler } from "../helpers";
+import { COMPILER, activate, at, closeAll, dialect, hasIferr, hasParts, open, project, useCompiler } from "../helpers";
 
 const SHAPES = `/// A point on the plane.
 pub struct Point:
@@ -146,6 +146,31 @@ for (const compiler of COMPILER ? [COMPILER, undefined] : [undefined]) {
       const lines = "func pair() (i64, str, error?):\n    return 1, \"a\"\n\nfunc f() error?:\n    here, there = try pair()\n    one = try parse(\"1\", i64)\n    //HERE\n";
       const names = await complete("", lines);
       assert.deepStrictEqual(["here", "there", "one"].map((k) => names.get(k)?.detail), ["i64", "str", "i64"]);
+    });
+
+    it("the key and the value of a map in a `loop`, a part of a list, and an array with no value", async function () {
+      if (!hasParts(await activate())) {
+        this.skip();
+      }
+      const source = MAIN.replace("    //HERE", "    counts array[i64, 256]\n    at = dynmap[str, shapes.Point]()\n    grid = dynlist(dynlist(here))\n    loop place, spot in at:\n        loop row in grid[1:]:\n            loop p in row[:len(row) - 1]:\n                last = copy(points[0:1])\n                //HERE");
+      const all = await complete("", source);
+      assert.deepStrictEqual(
+        ["place", "spot", "row", "p", "last", "counts"].map((k) => all.get(k)?.detail),
+        ["str", "shapes.Point", "dynlist[Point]", "Point", "dynlist[shapes.Point]", "array[i64, 256]"]
+      );
+      assert.match(all.get("reserve")!.detail!, /^reserve\(items dynlist\[T\], count i64\)/);
+      for (const line of ["spot.", "p.", "print(row[1:][0].", "at[place]."]) {
+        const fields = await complete(line, source);
+        assert.ok(fields.has("x") && fields.has("y"), `${line} gives ${[...fields.keys()].join()}`);
+      }
+    });
+
+    it("a file beside this one before a standard module with its name", async function () {
+      const own = hasParts(await activate());
+      const beside = project({ "math.me": dialect(await activate(), "pub func mine() i64:\n    return 1\n"), "a.me": "import math\n\nfunc main():\n    math.\n" });
+      const { document } = await open(path.join(beside, "a.me"));
+      const found = await labels(document, at(document, "    math.", 0, 9));
+      assert.deepStrictEqual([found.has("mine"), found.has("sqrt")], [own, !own]);
     });
 
     it("the fields of a struct, through lists, generics, pointers and calls", async () => {

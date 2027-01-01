@@ -147,12 +147,16 @@ export class CompilerUpdater implements vscode.Disposable {
     return record.asked !== plan.because;
   }
 
-  private async ask({ breaking, guide }: Plan<CompilerRelease>): Promise<Compiler | undefined> {
+  private async ask({ breaking, guide, safety }: Plan<CompilerRelease>): Promise<Compiler | undefined> {
     const next = breaking!.version;
     const now = this.compilers.installed()?.version;
+    // Those in a release that breaks nothing are installed already.
+    const from = parseVersion(now ?? "");
+    const fixes = safety && (!from || compareVersions(safety, from) > 0);
     this.log.appendLine(`Meem ${next.raw} changes the language, so it waits for an answer; ${now} stays until then`);
     const choice = await vscode.window.showInformationMessage(
-      `Meem ${next.raw} changes the language, and programs written for ${now} may need changes: [migration guide](${guide}). ` +
+      `Meem ${next.raw} changes the language${fixes ? " and includes safety fixes" : ""}, and programs written for ${now} may need changes: ` +
+        `${guide ? `[migration guide](${guide})` : `[what changed](${RELEASE_PAGE}${next.raw})`}. ` +
         `Until you update, ${now} goes on working. You can update later from the status bar.`,
       "Update",
       "Not now"

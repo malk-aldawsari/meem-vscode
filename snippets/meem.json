@@ -14,6 +14,11 @@
     "description": "Once for each item of a list, a map, a str or an enum",
     "body": ["loop ${1:item} in ${2:items}:", "    ${0:print($1)}"]
   },
+  "Loop over a map": {
+    "prefix": ["loop k, v", "loop map", "loopkv"],
+    "description": "Once for each key of a map, with its value",
+    "body": ["loop ${1:k}, ${2:v} in ${3:table}:", "    ${0:print($1, $2)}"]
+  },
   "Loop over a range": {
     "prefix": ["loop range", "loopr"],
     "description": "Counts from the first number up to, not including, the last",

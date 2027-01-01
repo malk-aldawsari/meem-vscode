@@ -76,6 +76,9 @@ export async function closeAll(): Promise<void> {
 /** Whether the compiler in use has the syntax of 0.23: `pub`, `try` and `iferr:`. */
 export const hasIferr = (api: MeemApi) => api.language.project.info.keywords.some((k) => k.word === "iferr");
 
+/** Whether the compiler in use has what came with 0.24: `loop k, v in m`, `q[a:b]`, and an array with no value. */
+export const hasParts = (api: MeemApi) => api.language.project.info.features.includes("list-part");
+
 /** A program in the syntax of 0.23, as a compiler before it takes it. `//OLD: ` starts a line that only such a one needs. */
 export function dialect(api: MeemApi, source: string): string {
   return hasIferr(api)

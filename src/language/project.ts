@@ -98,12 +98,10 @@ export class Project {
       const file = path.resolve(dir, target.endsWith(".me") ? target : `${target}.me`);
       return this.host.read(file) ? file : undefined;
     }
-    const standard = this.options.stdlib?.[target];
-    if (standard) {
+    const standard = this.options.stdlib?.[target] ?? (this.info.modules[target] ? STUB + target : undefined);
+    // Before 0.24 a standard module came before a file with its name; the standard modules still see only each other.
+    if (standard && (!this.info.features.includes("own-file-first") || this.isStandard(from))) {
       return standard;
-    }
-    if (this.info.modules[target]) {
-      return STUB + target;
     }
     const candidates = [path.join(dir, `${target}.me`), path.join(dir, "libraries", `${target}.me`)];
     // `libraries/` sits beside the main file, which is unknown from inside a
@@ -116,7 +114,7 @@ export class Project {
       }
     }
     candidates.push(...(this.options.meemPath ?? []).map((d) => path.join(d, `${target}.me`)));
-    return candidates.find((c) => this.host.read(c));
+    return candidates.find((c) => !(standard && c === from) && this.host.read(c)) ?? standard;
   }
 
   /** Modules an `import` in a file can name. */

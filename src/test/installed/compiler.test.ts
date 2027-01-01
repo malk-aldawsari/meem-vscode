@@ -53,7 +53,7 @@ describe("the compiler's update at the start of the editor, from GitHub", functi
       execFileSync("import", ["-window", "root", path.join(shots, `question-from-${old.version}.png`)]);
     }
     assert.strictEqual(state().version, safe.version, "nothing more without an answer");
-    if (oldVersion.minor === 22) {
+    if (oldVersion.minor >= 22) {
       // Not now: the installed one goes on working, and the status bar has the update for later.
       await vscode.commands.executeCommand("notifications.clearAll");
       await sleep(2000);

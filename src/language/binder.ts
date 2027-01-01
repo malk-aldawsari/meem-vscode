@@ -323,7 +323,13 @@ class Binder {
       }
       return;
     }
-    const item = this.itemType(this.expression(c));
+    const over = this.expression(c);
+    const map = strip(over.type);
+    if (names.length === 2 && map?.k === "name" && fits("map", map.name) && this.project.info.features.includes("map-loop-value")) {
+      names.forEach((n, i) => this.assign(n, map.args[i])); // the key and its value
+      return;
+    }
+    const item = this.itemType(over);
     if (names.length === 1) {
       this.assign(names[0], item);
     } else {
@@ -615,7 +621,7 @@ class Binder {
       return {};
     }
     let local = this.local(t.text);
-    if (local && c.is("(") && local.type && strip(local.type)?.k !== "func" && this.callable(t.text)) {
+    if (local && c.is("(") && strip(local.type)?.k !== "func" && this.callable(t.text)) {
       local = undefined; // `copy = copy(team)`: a variable does not hide the function it is named after
     }
     if (local) {
@@ -816,11 +822,19 @@ class Binder {
     }
     c.next();
     const place = c.peek();
-    if (!c.is("]")) {
+    if (!c.is("]") && !c.is(":")) {
       this.expression(c);
     }
-    c.take("]");
     const t = strip(v.type);
+    if (c.take(":")) {
+      // `q[a:b]`, `q[a:]`, `q[:b]`: a part, which is read as a list.
+      if (!c.is("]")) {
+        this.expression(c);
+      }
+      c.take("]");
+      return { type: t?.k === "name" && ["list", "dynlist", "array"].includes(t.name) && t.args[0] ? list(t.args[0]) : undefined };
+    }
+    c.take("]");
     if (t?.k === "tuple") {
       return { type: place?.kind === "number" ? t.items[Number(place.text)] : undefined };
     }

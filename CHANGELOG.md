@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.1
+
+- Updated to Meem 0.24.0: `reserve` is highlighted and completed. In `loop k, v in m` the key and the value have their types; `q[a:b]` is understood as a list, and `counts array[i64, 256]` as an array that starts at zero. `import json` finds your own `json.me` before a standard module with that name, as the compiler does now.
+- **New quick fix**: `copy(q[a:b])` where a part of a list is kept (`E0699`). It is not offered where a copy would not help, as in `sort(q[1:])`.
+- Snippet: `loop k, v`, over the keys of a map and their values.
+- The question before a compiler release that changes the language says **includes safety fixes** when a release between yours and the latest has them, as 0.22.1 does. When the release has no migration guide, as 0.24.0, the question links to its page.
+
 ## 0.7.0
 
 - Updated to Meem 0.23.0: `pub`, `try`, `iferr:`, `error.Name("text")` and parameters that share a type (`folder, prefix str`) are highlighted, completed and understood; `private`, `with` and `from` are ordinary names. In the block of an `iferr:`, `err` is highlighted, completed and has its type. What a file offers is what it marks with `pub`.
