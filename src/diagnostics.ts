@@ -219,18 +219,24 @@ export class Checker implements vscode.Disposable {
       this.checked.delete(root);
     }
     for (const uri of touched) {
-      const seen = new Set<string>();
-      const all: vscode.Diagnostic[] = [];
+      const seen = new Map<string, vscode.Diagnostic>();
       for (const c of this.checked.values()) {
         for (const d of c.byUri.get(uri) ?? []) {
-          const id = `${d.code}|${d.range.start.line}:${d.range.start.character}|${d.message}`;
-          if (!seen.has(id)) {
-            seen.add(id);
-            all.push(d);
+          const id = sameError(d);
+          const known = seen.get(id);
+          // The one that says more: an error, and not a warning about a function that nothing calls; and who called it.
+          if (!known || d.severity < known.severity || (d.severity === known.severity && d.message.split("\n").length > known.message.split("\n").length)) {
+            seen.set(id, d);
           }
         }
       }
-      this.collection.set(vscode.Uri.parse(uri), all.length ? all : undefined);
+      this.collection.set(vscode.Uri.parse(uri), seen.size ? [...seen.values()] : undefined);
     }
   }
+}
+
+/** The same for an error in a module, whether the module was checked (`'f'`) or a program that imports it (`'lib.f'`). */
+function sameError(d: vscode.Diagnostic): string {
+  const said = d.message.split("\n")[0].replace(/^\(in a function that was never called\) /, "").replace(/'[\p{L}_][\p{L}\p{N}_]*\.(?=[\p{L}_])/gu, "'");
+  return `${d.range.start.line}:${d.range.start.character}|${said}`;
 }

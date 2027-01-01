@@ -329,6 +329,10 @@ class Binder {
       names.forEach((n, i) => this.assign(n, map.args[i])); // the key and its value
       return;
     }
+    if (names.length === 2 && map?.k === "name" && (fits("list", map.name) || map.name === "array") && this.project.info.features.includes("list-loop-place")) {
+      names.forEach((n, i) => this.assign(n, i ? map.args[0] : I64)); // the place of an item and the item
+      return;
+    }
     const item = this.itemType(over);
     if (names.length === 1) {
       this.assign(names[0], item);
@@ -458,6 +462,15 @@ class Binder {
   private typedAhead(c: Cursor): boolean {
     const ahead = new Cursor(c.tokens);
     ahead.i = c.i + 1;
+    if (ahead.is("(")) {
+      // The `=` comes after its bracket: in `append(q, f(Unit(x, home = me)))` it is inside.
+      let depth = 0;
+      const close = c.tokens.findIndex((t, i) => i >= ahead.i && (depth += t.kind !== "op" ? 0 : "([{".includes(t.text) ? 1 : ")]}".includes(t.text) ? -1 : 0) === 0);
+      const next = c.tokens[close + 1]?.text;
+      if (close < 0 || (next !== "=" && next !== "?")) {
+        return false;
+      }
+    }
     const type = parseType(ahead, "");
     // `deref(p) = 1` is a call: a tuple has two items or more.
     return !!type && !(type.k === "tuple" && type.items.length < 2) && ahead.is("=");

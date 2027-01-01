@@ -1,7 +1,7 @@
 import * as assert from "assert";
 import * as path from "path";
 import * as vscode from "vscode";
-import { COMPILER, activate, at, closeAll, dialect, hasIferr, open, project, until, useCompiler } from "../helpers";
+import { COMPILER, activate, at, closeAll, dialect, hasIferr, hasTake, open, project, until, useCompiler } from "../helpers";
 
 const LIB = `/// A point on the plane.
 pub struct Point:
@@ -181,6 +181,41 @@ func main():
     assert.match(await hovers("lib.move", 0, 1), /module lib/);
     assert.match(await hovers("len("), /len\(text str\) i64\nlen\(items list\[T\]\) i64/);
     assert.match(await hovers("return f"), /return/);
+  });
+
+  it("`take` and the two names of a `loop` over a list, also where the compiler has no answer", async function () {
+    if (!hasTake(await activate())) {
+      this.skip();
+    }
+    const source = (bad: string) => `func add(units &dynlist[str], unit take str):\n    append(units, unit)\n\nfunc take(take i64) i64:\n    return take\n\nfunc main():\n    q = [1.5]\n    loop i, x in q:\n        print(i, x)\n    loop j, y in q[0:]:\n        print(j, y, take(1))\n    add(&dynlist[str](), "a")${bad}\n`;
+    for (const bad of ["", "\n    q = = 1"]) {
+      const { document } = await open(path.join(project({ "t.me": source(bad) }), "t.me"));
+      const said = async (needle: string, delta = 0) =>
+        (await vscode.commands.executeCommand<vscode.Hover[]>("vscode.executeHoverProvider", document.uri, at(document, needle, 0, delta)))
+          .flatMap((h) => h.contents.map((c) => (c as vscode.MarkdownString).value))
+          .join("\n");
+      for (const [needle, delta, want] of [
+        ["i, x in", 0, /\bi i64\b/], ["i, x in", 3, /\bx f64\b/], ["i, x)", 3, /\bx f64\b/],
+        ["j, y in", 0, /\bj i64\b/], ["j, y in", 3, /\by f64\b/],
+        ["add(&dyn", 1, /func add\(units &dynlist\[str\], unit take str\)/],
+        ["take str", 1, /takes the value over/],
+        ["take(1)", 1, /func take\(take i64\) i64/],
+        ["return take", 8, /\btake i64\b/],
+      ] as const) {
+        assert.match(await said(needle, delta), want, `${needle} ${bad}`);
+      }
+    }
+  });
+
+  it("the handle of a struct is written as a program writes it", async function () {
+    if (!hasTake(await activate())) {
+      this.skip();
+    }
+    const source = 'import collections\n\nstruct Unit:\n    name str\n\nfunc main():\n    units = collections.Slots[Unit]()\n    h = collections.slot_add(&units, Unit("a"))\n    print(h)\n';
+    const { document } = await open(path.join(project({ "h.me": source }), "h.me"));
+    await (await activate()).language.symbols(document.fileName); // on a busy machine the hover does not wait for the compiler
+    const all = await vscode.commands.executeCommand<vscode.Hover[]>("vscode.executeHoverProvider", document.uri, at(document, "h = "));
+    assert.match(all.flatMap((h) => h.contents.map((c) => (c as vscode.MarkdownString).value)).join(), /h collections\.Handle\[Unit\]/);
   });
 
   it("hover says nothing in a string or a comment", async () => {

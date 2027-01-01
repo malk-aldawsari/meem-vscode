@@ -26,14 +26,16 @@ export function parseMigrate(stdout: string): MigrateOutput {
   let byHand = false;
   for (const line of stdout.split(/\r?\n/)) {
     let m: RegExpExecArray | null;
-    if ((m = /^written for (\S+)/.exec(line))) {
+    if ((m = /^written for ([\d.]+)(?: or [\d.]+)?/.exec(line))) {
       out.source = m[1];
+      // For a program in this syntax already (from 0.25 on), errors follow with no heading.
+      byHand = line.includes("nothing to rewrite");
     } else if ((m = /^note: (.*)/.exec(line))) {
       out.notes.push(m[1]);
     } else if (line.startsWith("nothing was written:")) {
       byHand = true;
-    } else if ((m = /^look at (.+?\.me), line (\d+): (.*)/.exec(line))) {
-      out.look.push({ file: m[1], line: Number(m[2]), message: m[3] });
+    } else if ((m = /^look at (.+?\.me)(?:, line (\d+))?: (.*)/.exec(line))) {
+      out.look.push({ file: m[1], line: m[2] ? Number(m[2]) : undefined, message: m[3] });
     } else if (open && /^ {2}\S/.test(line)) {
       open.message += (open.message ? "\n" : "") + line.trim();
     } else if (byHand && (m = /^(.+?\.me)(?::(\d+))?: /.exec(line))) {

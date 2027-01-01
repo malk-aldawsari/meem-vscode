@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.0
+
+- Updated to Meem 0.25.0. **`take`** before the type of a parameter is highlighted, completed there and nowhere else, and shown in the signature of a function. Anywhere else it stays an ordinary name.
+- `loop i, x in q` over a list, an array or a part of them: the place and the item have their types.
+- `collections.Slots` and its handles are completed (`Handle`, `slot_add`, `slot_find`, `slot_take`, `slot_handle`, `slot_len`). What a module offers is also completed where a type is written: `units &collections.`
+- Snippets: `loop i, x`, and `slot_find`, which looks for a thing by its handle and goes on when it is not `nil`.
+- An error inside a module of yours is shown at its own line, as the compiler reports it now, and once when the module is open beside the program that imports it. One that depends on the call has a link to the call.
+- **Meem: Migrate this file** is in the Command Palette for every `.me` file. For a program of 0.23 or 0.24 there is nothing to rewrite, and the lines that mean something else in 0.25 are shown in the Problems view.
+- Meem 0.25.0 changes what some programs mean, so the extension asks before it updates your compiler to it. The question now names `meem migrate`.
+
 ## 0.7.1
 
 - Updated to Meem 0.24.0: `reserve` is highlighted and completed. In `loop k, v in m` the key and the value have their types; `q[a:b]` is understood as a list, and `counts array[i64, 256]` as an array that starts at zero. `import json` finds your own `json.me` before a standard module with that name, as the compiler does now.

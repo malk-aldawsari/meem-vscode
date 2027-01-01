@@ -6,6 +6,8 @@ export interface ListedParam {
   type: string;
   /** `&type`: the function changes it for its caller. */
   ref?: boolean;
+  /** `take type`: the function takes the value over (from 0.25 on). */
+  take?: boolean;
 }
 
 interface Listed {
@@ -86,7 +88,7 @@ export function completed(info: LanguageInfo, known: LanguageInfo): LanguageInfo
 export function stubSource(m: ListedModule): string {
   const doc = (lines: string[], indent = "") => lines.map((l) => `${indent}/// ${l}\n`).join("");
   const generic = (d: { name: string; type_params?: string[] }) => d.name + (d.type_params?.length ? `[${d.type_params.join(", ")}]` : "");
-  const params = (list: ListedParam[]) => list.map((p) => `${p.name} ${p.ref ? "&" : ""}${p.type}`).join(", ");
+  const params = (list: ListedParam[]) => list.map((p) => `${p.name} ${p.ref ? "&" : p.take ? "take " : ""}${p.type}`).join(", ");
   return [
     ...m.constants.map((c) => `${doc(c.doc)}const ${c.name} ${c.type}\n`),
     ...m.structs.map(

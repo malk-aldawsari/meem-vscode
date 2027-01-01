@@ -23,6 +23,8 @@ export interface Param {
   type?: Type;
   /** Written `&T`: the function changes it for its caller. */
   ref: boolean;
+  /** Written `take T`: the function takes the value over from its caller. */
+  take?: boolean;
 }
 
 export interface Sym {
@@ -121,6 +123,11 @@ export class Cursor {
 /** A type as the compiler writes it in its answers. */
 export function typeFrom(text: string | null): Type | undefined {
   return text ? parseType(new Cursor(lex(text).lines[0]?.tokens ?? []), "") : undefined;
+}
+
+/** `take` before the type of a parameter; anywhere else it is a name, and a type may have it: `take take`. */
+export function takesOver(c: Cursor): boolean {
+  return c.is("take") && (c.isName(1) || c.is("(", 1) || c.is("&", 1));
 }
 
 export function parseType(c: Cursor, file: string): Type | undefined {
@@ -265,10 +272,14 @@ export function parseFile(path: string, text: string): FileDecls {
           break;
         }
       }
+      const take = kind === "parameter" && takesOver(c);
+      if (take) {
+        c.next();
+      }
       const ref = c.is("&");
       const type = useType(c, tps);
       for (const name of names) {
-        list.push({ name: name.text, type, ref });
+        list.push({ name: name.text, type, ref, take });
         syms.push(symbol(kind, name, line, { type, doc: [] }));
       }
       if (!c.take(",")) {

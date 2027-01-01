@@ -6,7 +6,7 @@ import * as vscode from "vscode";
 import { runCheck } from "../../check";
 import type { MeemApi } from "../../extension";
 import { parseMigrate } from "../../migrateOutput";
-import { COMPILER, activate, closeAll, hasIferr, open, project, sleep, until, useCompiler } from "../helpers";
+import { COMPILER, activate, closeAll, hasIferr, hasTake, open, project, sleep, until, useCompiler } from "../helpers";
 
 const LIB = `func half(text str) (i64, error?):
     n, err = parse(text, i64)
@@ -162,6 +162,24 @@ const BY_HAND = `func main():
     assert.ok(document.isDirty);
   });
 
+  it("a file in this syntax: nothing to change, and the lines whose meaning is another now", async function () {
+    if (!hasTake(api)) {
+      this.skip();
+    }
+    const text = 'func main():\n    x = parse("1.5", f64) iferr:\n        return\n    print(x)\n';
+    const dir = project({ "now.me": text, "bad.me": text + "    print(nope)\n" });
+    await open(path.join(dir, "now.me"));
+    await migrate();
+    assert.deepStrictEqual(shown.map((s) => [s.text, s.items]), [["There is nothing to change in now.me. 1 line needs a look, in the Problems view.", ["Show What to Look At"]]]);
+    const look = api.migrator.places.get(vscode.Uri.file(path.join(dir, "now.me")))!;
+    assert.deepStrictEqual(look.map((d) => [d.range.start.line, d.severity, /nan and inf/.test(d.message)]), [[1, vscode.DiagnosticSeverity.Information, true]]);
+    await open(path.join(dir, "bad.me"));
+    await migrate();
+    assert.match(shown[1].text, /^Nothing was changed: 1 place in bad\.me needs a decision/);
+    assert.deepStrictEqual(api.migrator.places.get(vscode.Uri.file(path.join(dir, "bad.me")))!.map((d) => d.range.start.line), [4]);
+    assert.deepStrictEqual(Object.keys(read(dir)), ["bad.me", "now.me"], "nothing was written");
+  });
+
   it("another version can be chosen when the tool only guessed", async () => {
     const dir = project({ "v.me": 'func main():\n    print("a: ", 1)\n    q = dynlist(1)\n    remove(&q, 0)\n' });
     await open(path.join(dir, "v.me"));
@@ -193,5 +211,16 @@ describe("what `meem migrate` prints", () => {
     });
     const b = parseMigrate("written for 0.21\n/a/x.me: changed; the original is /a/x.me.bak\n/a/z.me: nothing to change\n/a/y.me: would change\nlook at /a/x.me, line 3: parse is strict\n");
     assert.deepStrictEqual([b.source, b.changed, b.look], ["0.21", ["/a/x.me", "/a/y.me"], [{ file: "/a/x.me", line: 3, message: "parse is strict" }]]);
+    // From 0.25 on, for a program of 0.23 or later: errors with no heading, and a file with no line.
+    const c = parseMigrate(
+      "written for 0.23 or 0.24: the syntax is that of this version, so there is nothing to rewrite\n\n/a/l.me:5: return a\n  [E0246] first\n  hint: second\nlook at /a/x.me, line 8: parse of a fraction\nlook at /a/x.me: import json takes json.me beside it\n"
+    );
+    assert.deepStrictEqual(c, {
+      source: "0.23",
+      notes: [],
+      changed: [],
+      left: [{ file: "/a/l.me", line: 5, message: "[E0246] first\nhint: second" }],
+      look: [{ file: "/a/x.me", line: 8, message: "parse of a fraction" }, { file: "/a/x.me", line: undefined, message: "import json takes json.me beside it" }],
+    });
   });
 });

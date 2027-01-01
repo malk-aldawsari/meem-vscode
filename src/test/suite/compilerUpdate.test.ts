@@ -172,6 +172,7 @@ describe("the compiler's updates", function () {
   const question = (next: string, now: string, guide: string, safety = "") =>
     `Meem ${next} changes the language${safety}, and programs written for ${now} may need changes: ` +
     `[${guide.startsWith("releases") ? "what changed" : "migration guide"}](https://github.com/Malk-Aldawsari/meem-compiler/${guide}). ` +
+    `After the update, run "Meem: Migrate this file" on them (it is meem migrate): it rewrites what it can, and points at the lines to look at. ` +
     `Until you update, ${now} goes on working. You can update later from the status bar. | Update | Not now`;
 
   it("asks once before a release that breaks programs; Not now keeps the old one, and the status bar updates later", async () => {
@@ -463,6 +464,13 @@ describe("what the question says about a way through several releases", () => {
     assert.strictEqual(from("0.23.0").guide, undefined);
     assert.match(from("0.22.1").guide!, /\/blob\/v0\.24\.0\/docs\/handbook\/migration\/0\.22-to-0\.23\.md$/);
     assert.match(from("0.22.0").guide!, /\/tree\/v0\.24\.0\/docs\/handbook\/migration$/);
+  });
+
+  it("0.25.0, whose notes have no mark, is asked about from 0.24.0, with its guide", () => {
+    const notes = "**Four things that worked mean something else now**, and [the migration page](https://github.com/Malk-Aldawsari/meem-compiler/blob/v0.25.0/docs/handbook/migration/0.24-to-0.25.md) has them";
+    const p = plan(parseVersion("0.24.0")!, r("0.25.0", notes), [last, ...all]);
+    assert.deepStrictEqual([p.safe, p.breaking?.version.raw, p.because, p.safety], [undefined, "0.25.0", "0.25.0", undefined]);
+    assert.match(p.guide!, /\/blob\/v0\.25\.0\/docs\/handbook\/migration\/0\.24-to-0\.25\.md$/);
   });
 
   it("0.22.1 fixes the safety of programs, and so does a release with the mark", () => {

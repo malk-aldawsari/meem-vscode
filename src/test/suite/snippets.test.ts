@@ -17,6 +17,8 @@ const PROGRAMS: Record<string, string> = {
   "Loop over items": "func main():\n    items = [1, 2]\n    HERE\n",
   "Loop over a range": "func main():\n    HERE\n",
   "Loop over a map": "func main():\n    table = {\"a\": 1}\n    HERE\n",
+  "Loop over items and their places": "func main():\n    items = [1, 2]\n    HERE\n",
+  "Find by a handle": "import collections\n\nfunc main():\n    units = collections.Slots[str]()\n    handle = collections.slot_add(&units, \"a\")\n    HERE\n",
   "Loop while a condition holds": "func main():\n    condition = true\n    HERE\n",
   "Handle an error": "func main():\n    HERE\n    print(value)\n",
   "Pass an error on": "func load() error?:\n    HERE\n    print(value)\n\nfunc main():\n    load() iferr:\n        print(err)\n",
@@ -61,9 +63,10 @@ describe("snippets", function () {
       await language.ready;
       const has = (word: string) => language.project.info.keywords.some((k) => k.word === word);
       const since24 = name === "Loop over a map" && !language.project.info.features.includes("map-loop-value");
+      const since25 = /places$|handle$/.test(name) && !language.project.info.features.includes("take-parameter");
       const needs = name.endsWith("that changes") ? "dynlist" : /error|may fail$|^Public/.test(name) ? "iferr" : "func";
-      if (!COMPILER || !has(needs) || since24) {
-        this.skip(); // dynlist and dynmap came with 0.22, iferr, try and pub with 0.23, and a loop over keys and values with 0.24
+      if (!COMPILER || !has(needs) || since24 || since25) {
+        this.skip(); // dynlist and dynmap came with 0.22, iferr, try and pub with 0.23, and a loop over keys and values with 0.24, and over places with 0.25
       }
       const result = await runCheck(COMPILER, file);
       assert.deepStrictEqual(result.diagnostics.map((d) => d.message), [], editor.document.getText());
@@ -76,6 +79,8 @@ describe("snippets", function () {
       ["main", "func main():\n    "],
       ["loop", "loop item in items:\n    "],
       ["loop k, v", "loop k, v in table:\n    print(k, v)"],
+      ["loop i, x", "loop i, x in items:\n    print(i, x)"],
+      ["slot_find", "place = collections.slot_find(units, handle)\nif place != nil:\n    print(units.items[place])"],
       ["iferr", 'value = parse("42", i64) iferr:\n    print(err)\n    return'],
       ["try", 'value = try parse("42", i64)'],
       ["func error", "func check(n i64) error?:\n    if n < 0:\n        return error.InvalidFormat("],

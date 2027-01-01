@@ -4,7 +4,7 @@ import * as assert from "assert";
 import * as path from "path";
 import * as vscode from "vscode";
 import type { MeemApi } from "../../extension";
-import { COMPILER, activate, at, closeAll, dialect, open, project, replaceAll, until, useCompiler } from "../helpers";
+import { COMPILER, activate, at, closeAll, dialect, hasTake, open, project, replaceAll, until, useCompiler } from "../helpers";
 
 const SHAPES = `pub enum Shape:
     circle(radius f64)
@@ -113,7 +113,8 @@ func main():
     await replaceAll(editor, MAIN.replace("copy[0] = 5", "copy[0] = = 5"));
     const answer = await api.language.symbols(editor.document.fileName);
     assert.strictEqual(answer?.result.ok, false);
-    assert.ok(!answer.result.symbols.some((s) => s.name === "numbers"), "the compiler leaves main out");
+    // Since 0.25 only the line with the error is left out of its answer, and before that all of main was.
+    assert.strictEqual(answer.result.symbols.some((s) => s.name === "numbers"), hasTake(api));
     assert.match(await hovers("numbers = "), /\bnumbers list\[i64\]/);
     const [l] = await vscode.commands.executeCommand<vscode.Location[]>(
       "vscode.executeDefinitionProvider",

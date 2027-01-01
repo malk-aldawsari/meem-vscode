@@ -2,7 +2,7 @@ import * as assert from "assert";
 import * as fs from "fs";
 import * as path from "path";
 import * as vscode from "vscode";
-import { COMPILER, activate, closeAll, dialect, open, project, replaceAll, until, useCompiler } from "../helpers";
+import { COMPILER, activate, closeAll, dialect, hasTake, open, project, replaceAll, sleep, until, useCompiler } from "../helpers";
 
 const errorsOf = (uri: vscode.Uri) => vscode.languages.getDiagnostics(uri).filter((d) => d.source === "meem");
 
@@ -61,6 +61,49 @@ const errorsOf = (uri: vscode.Uri) => vscode.languages.getDiagnostics(uri).filte
     await lib.document.save();
     await until("the error in the library", () => errorsOf(lib.document.uri).some((d) => /missing/.test(d.message)));
     await until("the error in the program", () => errorsOf(main.document.uri).some((d) => /twice/.test(d.message)));
+  });
+
+  it("the errors of 0.25 are at their lines, one in an imported module is there and only once", async function () {
+    if (!hasTake(await activate())) {
+      this.skip();
+    }
+    const shown = async (files: Record<string, string>, n: number, ...others: string[]) => {
+      const dir = project(files);
+      for (const o of others) {
+        await open(path.join(dir, o));
+      }
+      const { document } = await open(path.join(dir, "main.me"));
+      const all = () => Object.keys(files).flatMap((f) => errorsOf(vscode.Uri.file(path.join(dir, f))).map((d) => ({ f, d, at: `${f}:${d.range.start.line + 1} ${d.code}` })));
+      await until(`${n} errors: ${JSON.stringify(files)}`, () => all().length >= n && all().every((e) => !/never called/.test(e.d.message)));
+      await sleep(others.length ? 1500 : 200);
+      return { document, all: all() };
+    };
+    for (const [source, want, word] of [
+      ["func main():\n    if true:\n    print(1)\n", "main.me:3 E0036", undefined],
+      ["func see(a take dynlist[i64]):\n    print(a)\n\nfunc main():\n    u = dynlist(1)\n    see(u)\n    print(u)\n", "main.me:7 E0627", "u"],
+      ["func see(a take dynlist[i64]):\n    print(a)\n\nfunc main():\n    u = dynlist(1)\n    see(&u)\n", "main.me:6 E0707", "&"],
+      ["func see(a take i64):\n    print(a)\n\nfunc main():\n    f = see\n    f(1)\n", "main.me:5 E0706", "see"],
+      ["func see(a &take i64):\n    print(a)\n\nfunc main():\n    print(1)\n", "main.me:1 E0704", "&"],
+      ["func main():\n    loop i, c in \"abc\":\n        print(i, c)\n", "main.me:2 E0708", "c"],
+      ["struct Node:\n    name str\n    parent Node? = nil\n\nfunc main():\n    print(Node(\"a\").name)\n", "main.me:3 E0702", "parent"],
+      ["struct A:\n    b B?\n\nstruct B:\n    a A?\n\nfunc main():\n    print(1)\n", "main.me:2 E0701", "b"],
+    ] as const) {
+      const { document, all } = await shown({ "main.me": source }, 1);
+      assert.deepStrictEqual(all.map((e) => e.at), [want], all.map((e) => e.d.message).join("\n"));
+      if (word) {
+        assert.strictEqual(document.getText(all[0].d.range), word, want);
+      }
+    }
+    const lib = "pub func same[T](a T) str:\n    return a\n\npub func plain(a i64) str:\n    return a\n";
+    const main = "import lib\n\nfunc main():\n    print(lib.same(1))\n    print(lib.plain(1))\n";
+    // With the module open, too, it is checked by itself and as a part of the program.
+    for (const others of [[], ["lib.me"]]) {
+      const { all } = await shown({ "main.me": main, "lib.me": lib }, 2, ...others);
+      assert.deepStrictEqual(all.map((e) => e.at).sort(), ["lib.me:2 E0246", "lib.me:5 E0246"], all.map((e) => e.d.message).join("\n"));
+      const generic = all.find((e) => e.d.range.start.line === 1)!.d;
+      assert.match(generic.message, /note: called from main\.me, line 4/);
+      assert.deepStrictEqual(generic.relatedInformation?.map((r) => [path.basename(r.location.uri.fsPath), r.location.range.start.line, r.message]), [["main.me", 3, "call site"]]);
+    }
   });
 
   it("does not ask a library for func main(), and does ask an empty program", async () => {

@@ -2,7 +2,7 @@
   "name": "meem",
   "displayName": "Meem",
   "description": "Official Meem language support: errors as you save, completion, signatures, go to definition, rename, one-click run, and the compiler installed for you.",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "publisher": "meemlang",
   "license": "Apache-2.0",
   "icon": "images/icon.png",
@@ -122,7 +122,7 @@
         },
         {
           "command": "meem.migrateFile",
-          "when": "editorLangId == meem && resourcePath in meem.olderFiles"
+          "when": "editorLangId == meem"
         }
       ],
       "editor/title": [

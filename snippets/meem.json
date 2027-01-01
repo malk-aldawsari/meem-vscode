@@ -19,6 +19,11 @@
     "description": "Once for each key of a map, with its value",
     "body": ["loop ${1:k}, ${2:v} in ${3:table}:", "    ${0:print($1, $2)}"]
   },
+  "Loop over items and their places": {
+    "prefix": ["loop i, x", "loop place", "loopix"],
+    "description": "Once for each item of a list or an array, with its place from 0",
+    "body": ["loop ${1:i}, ${2:x} in ${3:items}:", "    ${0:print($1, $2)}"]
+  },
   "Loop over a range": {
     "prefix": ["loop range", "loopr"],
     "description": "Counts from the first number up to, not including, the last",
@@ -63,6 +68,11 @@
     "prefix": "dynmap",
     "description": "A map that grows and changes; one written {\"a\": 1} never does",
     "body": ["${1:table} = dynmap[${2:str}, ${3:i64}]()", "$1[${4:\"one\"}] = ${5:1}$0"]
+  },
+  "Find by a handle": {
+    "prefix": ["slot_find", "find handle", "handle"],
+    "description": "The place of a thing in a collections.Slots, when it is still there (needs: import collections)",
+    "body": ["${1:place} = collections.slot_find(${2:units}, ${3:handle})", "if $1 != nil:", "    ${0:print($2.items[$1])}"]
   },
   "Danger": {
     "prefix": "danger",

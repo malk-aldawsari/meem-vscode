@@ -135,8 +135,7 @@ export class Migrator implements vscode.Disposable {
         return;
       }
       if (!plan.changed.length) {
-        this.places.clear();
-        void vscode.window.showInformationMessage(`There is nothing to change in ${name}.`);
+        await this.unchanged(name, plan);
         return;
       }
       const touched = new Set(plan.changed.map(realPath));
@@ -229,6 +228,19 @@ export class Migrator implements vscode.Disposable {
       const first = changed.find((f) => realPath(f) === realPath(file)) ?? changed[0];
       await vscode.commands.executeCommand("vscode.diff", vscode.Uri.file(`${first}.bak`), vscode.Uri.file(first), `${path.basename(first)}: before and after`);
     } else if (choice === show) {
+      await this.reveal(look);
+    }
+  }
+
+  /** The syntax is that of this version; what a line means may still be another (from 0.25 on). */
+  private async unchanged(name: string, { look }: MigrateOutput): Promise<void> {
+    this.publish(look, vscode.DiagnosticSeverity.Information);
+    const show = "Show What to Look At";
+    const choice = await vscode.window.showInformationMessage(
+      `There is nothing to change in ${name}.` + (look.length ? ` ${look.length} line${look.length > 1 ? "s need" : " needs"} a look, in the Problems view.` : ""),
+      ...(look.length ? [show] : [])
+    );
+    if (choice === show) {
       await this.reveal(look);
     }
   }

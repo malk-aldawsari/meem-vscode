@@ -138,4 +138,24 @@ describe("grammar (generated from meem --list-keywords --json)", () => {
     assert.strictEqual(scope(4, "reserve"), "support.function.builtin.meem");
     assert.strictEqual(scope(5, "in"), "keyword.control.meem");
   });
+  it("`take` is a word before the type of a parameter, and a name anywhere else", async () => {
+    // Each `take` that is coloured as a word is put in « » here, and the rest is left as it is.
+    const check = async (marked: string) => {
+      const got = (await tokenize(marked.replace(/[«»]/g, ""))).map((l) => l.map((t) => (t.scopes[t.scopes.length - 1] === "storage.modifier.meem" && t.text === "take" ? `«${t.text}»` : t.text)).join(""));
+      assert.strictEqual(got.join("\n"), marked);
+    };
+    await check("func add(units &dynlist[Unit], unit «take» Unit):");
+    await check("func add[T](a, b «take» T, c «take» (i64, str), q «take» list[T]) T:");
+    await check("func add(\n    units &dynlist[Unit], // all\n    unit «take» Unit\n) i64:\n    take take");
+    await check("func take(take i64, b take) i64:\n    take(take)");
+    await check("func f(take «take» take, b func(i64) take):");
+    await check("struct take:\n    take i64\nfunc f():\n    take = 1\n    return take (3)\n    print(x, take (1), q.take)\n    if not take and take > 1:");
+    // While the bracket is still open, what is below keeps its colours.
+    await check("func f(a «take» Unit\nfunc g(b i64):\n    x take Unit");
+    await check("func f(a [i64\npub func g(b «take» T):\n    x take Unit");
+    const inside = (await tokenize("func add(units &dynlist[Unit], n i64 /* ) */, s str) i64:"))[0];
+    assert.strictEqual(inside.find((t) => t.text === "add")?.scopes.pop(), "entity.name.function.meem");
+    assert.strictEqual(inside.find((t) => t.text === "dynlist")?.scopes.pop(), "storage.type.primitive.meem");
+    assert.strictEqual(inside.find((t) => t.text === "str")?.scopes.pop(), "storage.type.primitive.meem");
+  });
 });

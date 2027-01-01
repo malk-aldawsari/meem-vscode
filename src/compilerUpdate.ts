@@ -157,6 +157,7 @@ export class CompilerUpdater implements vscode.Disposable {
     const choice = await vscode.window.showInformationMessage(
       `Meem ${next.raw} changes the language${fixes ? " and includes safety fixes" : ""}, and programs written for ${now} may need changes: ` +
         `${guide ? `[migration guide](${guide})` : `[what changed](${RELEASE_PAGE}${next.raw})`}. ` +
+        `After the update, run "Meem: Migrate this file" on them (it is meem migrate): it rewrites what it can, and points at the lines to look at. ` +
         `Until you update, ${now} goes on working. You can update later from the status bar.`,
       "Update",
       "Not now"

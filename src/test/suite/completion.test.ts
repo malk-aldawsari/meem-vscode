@@ -2,7 +2,7 @@ import * as assert from "assert";
 import * as path from "path";
 import * as vscode from "vscode";
 import { alwaysQualified } from "../../language/info";
-import { COMPILER, activate, at, closeAll, dialect, hasIferr, hasParts, open, project, useCompiler } from "../helpers";
+import { COMPILER, activate, at, closeAll, dialect, hasIferr, hasParts, hasTake, open, project, useCompiler } from "../helpers";
 
 const SHAPES = `/// A point on the plane.
 pub struct Point:
@@ -163,6 +163,70 @@ for (const compiler of COMPILER ? [COMPILER, undefined] : [undefined]) {
         const fields = await complete(line, source);
         assert.ok(fields.has("x") && fields.has("y"), `${line} gives ${[...fields.keys()].join()}`);
       }
+    });
+
+    it("`take` where the type of a parameter is written, and nowhere else", async function () {
+      if (!hasTake(await activate())) {
+        this.skip();
+      }
+      const head = (params: string) => complete("", `import shapes\n\n${params}`);
+      for (const here of ["func add(unit //HERE", "pub func add(units &dynlist[i64], unit ta//HERE", "func add[T](a, b //HERE", "func add(unit //HERE) i64:\n    return 1\n"]) {
+        const found = await head(here);
+        assert.ok(found.has("take") && found.has("i64"), here);
+        assert.match((found.get("take")!.documentation as vscode.MarkdownString).value, /takes the value over/);
+      }
+      for (const here of ["func add(//HERE", "func add(unit take //HERE", "func add(unit i64) //HERE", "func add(unit &//HERE", "func f():\n    //HERE", "func f():\n    print(a //HERE"]) {
+        assert.ok(!(await head(here)).has("take"), here);
+      }
+      assert.strictEqual((await complete("", "func add(units &dynlist[i64], unit take i64):\n    append(units, unit)\n\nfunc main():\n    //HERE\n")).get("add")?.detail, "add(units &dynlist[i64], unit take i64)");
+    });
+
+    it("a name that is first used in a call with a named argument further in", async () => {
+      const found = await complete("", "struct Unit:\n    x i64\n    home i64\n\nfunc give(u Unit) Unit:\n    return u\n\nfunc main():\n    units = dynlist(Unit(1, 2))\n    append(units, give(Unit(1, home = 2)))\n    //HERE\n");
+      assert.ok(found.has("units"));
+      assert.ok(!found.has("append") || found.get("append")!.kind === vscode.CompletionItemKind.Function, "`append` is not taken for a variable");
+    });
+
+    it("the place and the item of a list in a `loop`", async function () {
+      if (!hasTake(await activate())) {
+        this.skip();
+      }
+      const source = MAIN.replace("    //HERE", "    counts array[f64, 4]\n    loop i, spot in points:\n        loop j, c in counts:\n            loop n, part in points[1:]:\n                //HERE");
+      const all = await complete("", source);
+      assert.deepStrictEqual(["i", "spot", "j", "c", "n", "part"].map((k) => all.get(k)?.detail), ["i64", "shapes.Point", "i64", "f64", "i64", "shapes.Point"]);
+      assert.ok((await complete("spot.", source)).has("x"));
+    });
+
+    it("collections.Slots: its functions, its handles, and what is found with them", async function () {
+      if (!hasTake(await activate())) {
+        this.skip();
+      }
+      const source = `import collections
+
+struct Unit:
+    name str
+    health i64
+
+func main():
+    units = collections.Slots[Unit]()
+    h = collections.slot_add(&units, Unit("a", 1))
+    place = collections.slot_find(units, h)
+    gone = collections.slot_take(&units, h)
+    //HERE
+`;
+      const mod = await complete("collections.", source);
+      for (const name of ["Slots", "Handle", "slot_add", "slot_find", "slot_take", "slot_handle", "slot_len"]) {
+        assert.ok(mod.has(name), name);
+      }
+      assert.strictEqual(mod.get("slot_add")!.detail, "slot_add[T](slots &Slots[T], item take T) Handle[T]");
+      assert.match((mod.get("slot_find")!.documentation as vscode.MarkdownString).value, /or nil when it is gone/);
+      const all = await complete("", source);
+      assert.deepStrictEqual(["units", "h", "place", "gone"].map((k) => all.get(k)?.detail), ["Slots[Unit]", "Handle[Unit]", "i64?", "Unit?"]);
+      for (const line of ["units.items[place].", "gone."]) {
+        assert.ok((await complete(line, source)).has("health"), line);
+      }
+      const typed = await complete("", "import collections\n\nfunc add(units &collections.//HERE");
+      assert.ok(typed.has("Slots") && typed.has("Handle"), "where a type is written");
     });
 
     it("a file beside this one before a standard module with its name", async function () {

@@ -8,6 +8,9 @@ import { insideOpaque, Line, rowOf, Token } from "./lexer";
 import { Project } from "./project";
 import { fits, show, strip, Type } from "./types";
 
+/** The role that `--list-keywords` gives to `take`. */
+const TAKE = "take_modifier";
+
 export type ItemKind = Sym["kind"] | "keyword" | "type";
 
 export interface Item {
@@ -61,7 +64,7 @@ function member(m: Sym): string {
 }
 
 function param(p: Param): string {
-  return `${p.name}${p.type ? ` ${p.ref ? "&" : ""}${show(p.type)}` : ""}`;
+  return `${p.name}${p.type ? ` ${p.ref ? "&" : p.take ? "take " : ""}${show(p.type)}` : ""}`;
 }
 
 function returnType(sym: Sym): string {
@@ -109,7 +112,11 @@ export function complete(project: Project, file: string, offset: number): Item[]
   const typed = prefix?.kind === "ident" ? before.slice(0, -1) : before;
   const prev = typed[typed.length - 1];
   if (prev?.text === "." && prev.kind === "op") {
-    return afterDot(project, file, b.receivers.get(prev.start));
+    // In a type only a module stands before a dot: `units &collections.`
+    const name = typed[typed.length - 2];
+    const named = name?.kind === "ident" && typed[typed.length - 3]?.text !== "." && (b.refs.get(name.start)?.sym.kind ?? "module") === "module";
+    const module = named ? project.module(file, name.text) : undefined;
+    return afterDot(project, file, module ? { sym: module } : b.receivers.get(prev.start));
   }
   if (sameRow && typed[0]?.text === "import") {
     return typed.length === 1 ? project.importable(file).map((label) => ({ label, kind: "module", rank: 0 })) : [];
@@ -117,7 +124,21 @@ export function complete(project: Project, file: string, offset: number): Item[]
   if (sameRow && prev?.kind === "ident" && ["func", "struct", "cstruct", "enum", "const", "as"].includes(prev.text)) {
     return []; // a new name
   }
-  return names(project, file, offset);
+  return names(project, file, offset, sameRow && afterParameter(typed));
+}
+
+/** Whether what follows is the type of a parameter: `func add(units &dynlist[Unit], unit |`. */
+function afterParameter(tokens: Token[]): boolean {
+  const func = tokens.findIndex((t) => t.text === "func");
+  if (func < 0 || !tokens.slice(0, func).every((t) => ["pub", "private", "danger", "extern"].includes(t.text) || t.kind === "string")) {
+    return false;
+  }
+  let depth = 0;
+  for (const t of tokens) {
+    depth += t.kind !== "op" ? 0 : "([{".includes(t.text) ? 1 : ")]}".includes(t.text) ? -1 : 0;
+  }
+  const before = tokens[tokens.length - 2];
+  return depth === 1 && tokens[tokens.length - 1].kind === "ident" && before.kind === "op" && (before.text === "(" || before.text === ",");
 }
 
 function afterDot(project: Project, file: string, v: Value | undefined): Item[] {
@@ -208,7 +229,8 @@ function visible(project: Project, file: string): Sym[] {
   return [...out.values()];
 }
 
-function names(project: Project, file: string, offset: number): Item[] {
+/** `parameter`: where its type is written, which is the only place where `take` is a word of the language. */
+function names(project: Project, file: string, offset: number, parameter = false): Item[] {
   const b = project.binding(file)!;
   const { lexed, imports, bodies } = b.decls;
   const items = new Map<string, Item>();
@@ -249,7 +271,7 @@ function names(project: Project, file: string, offset: number): Item[] {
   }
   add({ label: "error", kind: "keyword", doc: "An error value: `error.Name`", rank: 2 });
   for (const k of project.info.keywords) {
-    if (k.word !== "_") {
+    if (k.word !== "_" && (k.role !== TAKE || parameter)) {
       add({ label: k.word, kind: "keyword", doc: k.description, rank: 2 });
     }
   }
@@ -458,7 +480,8 @@ export function nameAt(project: Project, file: string, offset: number, answer?: 
   const sym = answer!.sym(symbol);
   // For a field of `Box[T]` the compiler gives `T`; the place itself may say more.
   const generic = symbol.kind === "field" && !!sym.parent?.typeParams?.length;
-  const type = (generic && own?.type) || (symbol.type ?? own?.type);
+  // It writes `Handle[struct Unit]` for a struct as an argument, which no program does.
+  const type = (generic && own?.type) || (symbol.type?.replace(/(?<=[[(,] ?)(?:struct|enum) (?=[\p{L}_])/gu, "") ?? own?.type);
   return { sym, start, end, type, listed: symbol };
 }
 
@@ -498,8 +521,9 @@ export function hover(project: Project, file: string, offset: number, answer?: A
   }
   const { info } = project;
   const word =
-    info.types.find((w) => w.word === t.text && w.description) ?? info.constants.find((w) => w.word === t.text) ?? info.keywords.find((w) => w.word === t.text);
-  return word && { code: word.word, doc: word.description, start: t.start, end: t.end };
+    (t.text !== "take" || afterParameter(at!.line.tokens.slice(0, at!.line.tokens.indexOf(t)))) &&
+    (info.types.find((w) => w.word === t.text && w.description) ?? info.constants.find((w) => w.word === t.text) ?? info.keywords.find((w) => w.word === t.text));
+  return word ? { code: word.word, doc: word.description, start: t.start, end: t.end } : undefined;
 }
 
 /** The names a module offers: the most useful thing to say about it. */

@@ -56,7 +56,9 @@ const byKind = (pred) => kw.filter(pred).map((k) => k.word);
 const importWords = byKind((k) => k.role === "import" || k.role === "alias");
 const controlWords = byKind((k) => ["control", "loop", "jump"].includes(k.kind) && k.word !== "_");
 const definitionWords = byKind((k) => k.kind === "definition");
-const declarationWords = byKind((k) => k.kind === "declaration" && !importWords.includes(k.word));
+const declarationWords = byKind((k) => k.kind === "declaration" && k.role !== "take_modifier" && !importWords.includes(k.word));
+// Words before the type of a parameter; anywhere else they are names.
+const parameterWords = byKind((k) => k.role === "take_modifier");
 const logicWords = byKind((k) => k.kind === "logic");
 const symbols = (lang.operators || []).map((o) => o.symbol);
 const operatorWords = symbols.filter((s) => /^\p{L}/u.test(s));
@@ -103,6 +105,7 @@ const grammar = {
     { include: "#strings" },
     { include: "#numbers" },
     ...(kw.some((k) => k.word === "iferr") ? [{ include: "#error-block" }] : []),
+    ...(parameterWords.length ? [{ include: "#parameters" }] : []),
     { include: "#function-definition" },
     { include: "#type-definition" },
     { include: "#keywords" },
@@ -169,6 +172,30 @@ const grammar = {
         { include: "$self" },
       ],
     },
+    // `func add(units &dynlist[Unit], unit take Unit)`: `take` is a word between the name of
+    // a parameter and its type. The brackets may hold several lines.
+    ...(parameterWords.length
+      ? {
+          parameters: {
+            begin: `${NOT_NAME_BEFORE}(func)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)\\s*(\\[[^\\]]*\\])?\\s*\\(`,
+            // A definition below ends one whose bracket is not closed yet.
+            end: "\\)|(?=^(?:pub\\s+)?(?:func|struct|enum|const|errors)\\b)",
+            beginCaptures: {
+              1: { name: "storage.type.function.meem" },
+              2: { name: "entity.name.function.meem" },
+            },
+            patterns: [
+              {
+                match: `(?:\\G|(?<=[(,،\\s]))([\\p{L}_][\\p{L}\\p{N}_]*)\\s+(${parameterWords.map(escape).join("|")})(?=\\s+[\\p{L}_]|\\s*[(&])`,
+                captures: { 2: { name: "storage.modifier.meem" } },
+              },
+              { include: "#brackets" },
+              { include: "$self" },
+            ],
+          },
+          brackets: { begin: "[(\\[]", end: "[)\\]]|(?=^\\S)", patterns: [{ include: "#brackets" }, { include: "$self" }] },
+        }
+      : {}),
     "function-definition": {
       match: `${NOT_NAME_BEFORE}(func)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)`,
       captures: {

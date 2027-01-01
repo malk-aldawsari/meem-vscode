@@ -6,7 +6,7 @@ import * as vscode from "vscode";
 import { isLibrary, runCheck } from "../../check";
 import { MigrationNotice, SHOWN } from "../../migration";
 import { moved } from "../../quickFixes";
-import { COMPILER, activate, closeAll, hasIferr, hasParts, open, project, sleep, until, useCompiler } from "../helpers";
+import { COMPILER, activate, closeAll, hasIferr, hasParts, hasTake, open, project, sleep, until, useCompiler } from "../helpers";
 
 const errorsOf = (uri: vscode.Uri) => vscode.languages.getDiagnostics(uri).filter((d) => d.source === "meem");
 
@@ -22,6 +22,7 @@ interface Case {
   others?: string[];
   since23?: boolean;
   since24?: boolean;
+  since25?: boolean;
 }
 
 const TRY = "Write 'try': pass the error to the caller";
@@ -116,6 +117,14 @@ const CASES24: Case[] = [
 
 const CASES: Case[] = [
   {
+    name: "E0627: a copy where a function takes the list over",
+    source: `func keep(q take dynlist[i64], n i64):\n    print(q, n)\n\n${main("a = dynlist(1)", "keep(a, 2)", "print(a)")}`,
+    code: "E0627",
+    title: "Write copy(a) on line 6",
+    fixed: `func keep(q take dynlist[i64], n i64):\n    print(q, n)\n\n${main("a = dynlist(1)", "keep(copy(a), 2)", "print(a)")}`,
+    since25: true,
+  },
+  {
     name: "E0627: a copy where the list moved",
     source: main("a = dynlist(1, 2)", "b = a", "print(a, b)"),
     code: "E0627",
@@ -201,7 +210,7 @@ const CASES: Case[] = [
   for (const c of [...CASES, ...CASES23, ...CASES24]) {
     it(`${c.name}: offered, not applied by itself, and accepted by the compiler`, async function () {
       const api = await activate();
-      if ((c.since23 && !hasIferr(api)) || (c.since24 && !hasParts(api))) {
+      if ((c.since23 && !hasIferr(api)) || (c.since24 && !hasParts(api)) || (c.since25 && !hasTake(api))) {
         this.skip();
       }
       const file = path.join(project({ "f.me": c.source }), "f.me");
@@ -222,7 +231,7 @@ const CASES: Case[] = [
   }
 
   it("saving changes nothing, even with every fix on save turned on", async () => {
-    const source = CASES[0].source;
+    const { source } = CASES.find((c) => c.code === "E0627" && !c.since25)!;
     const editor = await open(path.join(project({ "s.me": source }), "s.me"));
     const config = vscode.workspace.getConfiguration("editor");
     await config.update("codeActionsOnSave", { "source.fixAll": "always" }, vscode.ConfigurationTarget.Global);
